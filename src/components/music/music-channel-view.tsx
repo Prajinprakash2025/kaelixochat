@@ -3268,12 +3268,78 @@ export function MusicChannelView({
     </div>
   );
 
-  // Import from YouTube Action
+  // Import from YouTube or Spotify Action
   const handleImportYouTube = async () => {
     const url = importUrl.trim();
     if (!url) return;
     setIsImporting(true);
     try {
+      // 1. Spotify Playlist / Album / Track Import
+      if (/open\.spotify\.com|spotify:(playlist|album|track):/i.test(url)) {
+        const res = await fetch("/api/music/spotify-import", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success || !Array.isArray(data.tracks) || data.tracks.length === 0) {
+          showToast(data?.error || "Could not import Spotify link. Make sure it is a Public playlist.");
+          return;
+        }
+
+        const importedTracks: MusicTrack[] = data.tracks;
+        const playlistName: string = data.playlistName || "Spotify Import";
+
+        if (data.type === "track" && importedTracks.length === 1) {
+          handlePlaySong(importedTracks[0]);
+          setIsImportModalOpen(false);
+          setImportUrl("");
+          showToast(`Imported & playing "${cleanSongTitle(importedTracks[0].title)}"!`);
+          return;
+        }
+
+        const newId = `pl-spotify-${Date.now()}`;
+        const newPl: Playlist = {
+          id: newId,
+          name: playlistName,
+          description: `Imported from Spotify • ${importedTracks.length} songs`,
+          songCount: importedTracks.length,
+          icon: "🎧",
+          thumbnail: data.coverUrl || importedTracks[0]?.thumbnail,
+          gradient: "from-emerald-500 to-green-600",
+          isCustom: true,
+        };
+
+        const updatedPlaylists = [newPl, ...playlists];
+        setPlaylists(updatedPlaylists);
+
+        setPlaylistTracksMap((prev) => {
+          const nextMap = { ...prev, [newId]: importedTracks };
+          try {
+            localStorage.setItem("kaelixo_playlist_tracks_map", JSON.stringify(nextMap));
+          } catch {}
+          return nextMap;
+        });
+
+        try {
+          const customOnly = updatedPlaylists.filter((p) => p.isCustom);
+          localStorage.setItem("kaelixo_custom_playlists", JSON.stringify(customOnly));
+        } catch {}
+
+        setSelectedPlaylistId(newId);
+        setActiveTab("playlists");
+        handlePlaySong(importedTracks[0]);
+        for (const extraTrack of importedTracks.slice(1, 10)) {
+          addToQueue(extraTrack);
+        }
+
+        setIsImportModalOpen(false);
+        setImportUrl("");
+        showToast(`✨ Imported "${playlistName}" (${importedTracks.length} songs) from Spotify!`);
+        return;
+      }
+
+      // 2. YouTube Video / Keyword Import
       let query = url;
       const match = url.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})/);
       if (match && match[1]) {
@@ -4089,17 +4155,17 @@ export function MusicChannelView({
                     <p className="text-[10px] text-neutral-500 dark:text-neutral-400 mt-1">Find fresh viral hits</p>
                   </button>
 
-                  {/* 3. ⬇ Import (YouTube) */}
+                  {/* 3. ⬇ Import (YouTube / Spotify) */}
                   <button
                     type="button"
                     onClick={() => setIsImportModalOpen(true)}
                     className="p-3 bg-neutral-50 dark:bg-neutral-800/70 hover:bg-neutral-100 dark:hover:bg-neutral-800 border border-neutral-200 dark:border-neutral-700/60 rounded-xl text-left transition cursor-pointer group shadow-xs"
                   >
                     <div className="flex items-center space-x-2 text-xs font-bold text-neutral-800 dark:text-white">
-                      <Download className="w-4 h-4 text-rose-500" />
-                      <span>Import (YouTube)</span>
+                      <Download className="w-4 h-4 text-emerald-500" />
+                      <span>Import Playlist</span>
                     </div>
-                    <p className="text-[10px] text-neutral-500 dark:text-neutral-400 mt-1">Paste any video link</p>
+                    <p className="text-[10px] text-neutral-500 dark:text-neutral-400 mt-1">Spotify or YouTube link</p>
                   </button>
 
                   {/* 4. 🔀 Shuffle Play */}
@@ -4959,7 +5025,7 @@ export function MusicChannelView({
             <div className="flex items-center justify-between border-b border-neutral-200 dark:border-neutral-800 pb-3">
               <div className="flex items-center space-x-2">
                 <Download className="w-5 h-5 text-rose-500" />
-                <h3 className="text-sm font-bold text-neutral-900 dark:text-white">Import from YouTube</h3>
+                <h3 className="text-sm font-bold text-neutral-900 dark:text-white">Import from Spotify or YouTube</h3>
               </div>
               <button
                 type="button"
@@ -4972,18 +5038,18 @@ export function MusicChannelView({
 
             <div>
               <label className="text-[11px] font-bold text-neutral-700 dark:text-neutral-300 block mb-1">
-                YouTube URL or Song Title
+                Spotify Playlist / Album Link or YouTube URL
               </label>
               <input
                 type="text"
                 value={importUrl}
                 onChange={(e) => setImportUrl(e.target.value)}
-                placeholder="https://www.youtube.com/watch?v=... or song name"
-                className="w-full px-3 py-2 bg-neutral-50 dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-700 rounded-xl text-xs text-neutral-900 dark:text-white placeholder:text-neutral-400 dark:placeholder:text-neutral-500 focus:outline-none focus:ring-1 focus:ring-rose-500"
+                placeholder="https://open.spotify.com/playlist/... or YouTube link"
+                className="w-full px-3 py-2 bg-neutral-50 dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-700 rounded-xl text-xs text-neutral-900 dark:text-white placeholder:text-neutral-400 dark:placeholder:text-neutral-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
                 autoFocus
               />
               <p className="text-[10px] text-neutral-500 dark:text-neutral-400 mt-1">
-                Paste any YouTube video link to add it directly to your shared Jam queue.
+                Paste any Public Spotify Playlist link (imports up to 25 songs into a new playlist) or a YouTube video link.
               </p>
             </div>
 
