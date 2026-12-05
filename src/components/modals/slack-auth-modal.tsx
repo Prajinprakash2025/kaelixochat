@@ -487,6 +487,23 @@ export function SlackAuthModal({
       }
     );
 
+    // 2b. Shahin (Always third)
+    const shahinFound = teamMembers.find(
+      (m) => (m?.name ? m.name.trim().toLowerCase() === "shahin" : false) || m?.id === "user-shahin"
+    );
+    addIfValid(
+      shahinFound || {
+        id: "user-shahin",
+        name: "Shahin",
+        email: "shahin@mayachat.com",
+        avatar: "https://api.dicebear.com/7.x/bottts/svg?seed=Shahin",
+        role: "member",
+        department: "dev",
+        status: "online",
+        statusText: "⚡ Testing MayaChat",
+      }
+    );
+
     // 3. Any genuinely created / registered members in teamMembers
     for (const m of teamMembers) {
       addIfValid(m);
@@ -577,6 +594,23 @@ export function SlackAuthModal({
         department: dept || "dev",
         status: "online",
         statusText: "💻 Development",
+      };
+      onLoginSuccess(demoUser, organizations[0]);
+      onClose();
+      return;
+    }
+
+    // 3b. Exact fallback for Shahin
+    if (cleanLower === "shahin") {
+      const demoUser: WorkspaceMember = {
+        id: "user-shahin",
+        name: "Shahin",
+        email: "shahin@mayachat.com",
+        avatar: "https://api.dicebear.com/7.x/bottts/svg?seed=Shahin",
+        role: roleVal || "member",
+        department: dept || "dev",
+        status: "online",
+        statusText: "⚡ Testing MayaChat",
       };
       onLoginSuccess(demoUser, organizations[0]);
       onClose();

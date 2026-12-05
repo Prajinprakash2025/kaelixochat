@@ -65,9 +65,21 @@ export const HARI_USER: WorkspaceMember = {
   statusText: "💻 Development",
 };
 
+export const SHAHIN_USER: WorkspaceMember = {
+  id: "user-shahin",
+  name: "Shahin",
+  email: "shahin@mayachat.com",
+  avatar: "https://api.dicebear.com/7.x/bottts/svg?seed=Shahin",
+  role: "member",
+  department: "dev",
+  status: "online",
+  statusText: "⚡ Testing MayaChat",
+};
+
 export const TEAM_MEMBERS: WorkspaceMember[] = [
   CURRENT_USER,
   HARI_USER,
+  SHAHIN_USER,
 ];
 
 export const INITIAL_CHANNELS: Channel[] = [
