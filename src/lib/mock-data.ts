@@ -51,7 +51,7 @@ export const CURRENT_USER: WorkspaceMember = {
   role: "owner",
   department: "management",
   status: "online",
-  statusText: "🚀 Building Kaelixo",
+  statusText: "🚀 Building MayaChat",
 };
 
 export const HARI_USER: WorkspaceMember = {
@@ -130,7 +130,7 @@ export const INITIAL_MESSAGES: Record<string, Message[]> = {
       id: "66075f43-db3d-4e7d-8e0c-163892051143",
       channelId: "33333333-3333-3333-3333-333333333331",
       sender: CURRENT_USER,
-      content: "👋 Welcome to **Kaelixo**! Our enterprise team workspace is live. Channels are configured for Engineering, Product, Operations, and Sales teams. Feel free to explore threads, attach files, and collaborate in real-time! 🎉",
+      content: "👋 Welcome to **MayaChat**! Our enterprise team workspace is live. Channels are configured for Engineering, Product, Operations, and Sales teams. Feel free to explore threads, attach files, and collaborate in real-time! 🎉",
       createdAt: "10:00 AM",
       reactions: createReactionsArray([
         { emoji: "🚀", count: 2, users: ["user-prajin-prakash", "user-hari"] },
@@ -153,7 +153,7 @@ export const INITIAL_MESSAGES: Record<string, Message[]> = {
       id: "msg-gen-2",
       channelId: "33333333-3333-3333-3333-333333333332",
       sender: CURRENT_USER,
-      content: "Morning! The Kaelixo UI is looking super clean and fast! ❤️",
+      content: "Morning! The MayaChat UI is looking super clean and fast! ❤️",
       createdAt: "10:08 AM",
       reactions: createReactionsArray([{ emoji: "🙌", count: 2, users: ["user-prajin-prakash", "user-hari"] }]),
     },

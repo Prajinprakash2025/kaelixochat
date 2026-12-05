@@ -614,7 +614,7 @@ export function UserProfileDrawer({
                     <div className="w-7 h-7 rounded-lg bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800/60 flex items-center justify-center text-rose-500">
                       <LogOut className="w-3.5 h-3.5" />
                     </div>
-                    <span className="font-bold">Sign out of Kaelixo</span>
+                    <span className="font-bold">Sign out of MayaChat</span>
                   </button>
                 )}
               </div>

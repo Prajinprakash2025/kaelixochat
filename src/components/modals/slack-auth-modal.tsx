@@ -375,7 +375,7 @@ export function SlackAuthModal({
     if (!name.trim()) return;
 
     setLoading(true);
-    const userId = authUid || currentUser.id || `user-${Date.now()}`;
+    const userId = authUid || currentUser?.id || `user-${Date.now()}`;
     const cleanName = name.trim();
     const seed = encodeURIComponent(cleanName);
 
@@ -466,7 +466,7 @@ export function SlackAuthModal({
         role: "owner",
         department: "management",
         status: "online",
-        statusText: "🚀 Building Kaelixo",
+        statusText: "🚀 Building MayaChat",
       }
     );
 
@@ -559,7 +559,7 @@ export function SlackAuthModal({
         role: roleVal || "owner",
         department: dept || "management",
         status: "online",
-        statusText: "🚀 Building Kaelixo",
+        statusText: "🚀 Building MayaChat",
       };
       onLoginSuccess(demoUser, organizations[0]);
       onClose();
@@ -620,7 +620,7 @@ export function SlackAuthModal({
             <div>
               <div className="flex items-center space-x-2">
                 <h2 className="font-extrabold text-lg text-neutral-900 dark:text-neutral-100 tracking-tight">
-                  Sign in to Kaelixo
+                  Sign in to MayaChat
                 </h2>
                 {!isDismissible && (
                   <span className="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800/60">

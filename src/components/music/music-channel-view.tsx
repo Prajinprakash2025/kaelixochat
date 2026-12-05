@@ -3413,7 +3413,7 @@ export function MusicChannelView({
             </div>
             <div>
               <h1 className="text-xl sm:text-2xl font-black text-neutral-900 dark:text-white tracking-tight flex items-center space-x-2">
-                <span>Kaelixo Music</span>
+                <span>MayaChat Music</span>
               </h1>
               <p className="text-xs sm:text-sm text-neutral-600 dark:text-neutral-400 mt-0.5 font-medium">
                 Stream, organize and jam your favorite songs

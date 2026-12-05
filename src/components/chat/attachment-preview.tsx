@@ -294,7 +294,7 @@ export function AttachmentPreview({ attachments, className = "" }: AttachmentPre
                     type="button"
                     onClick={() => handleOpenDoc(doc)}
                     className="absolute right-20 top-1/2 -translate-y-1/2 px-2 py-1 rounded-md text-[11px] font-semibold bg-indigo-50 dark:bg-indigo-950/80 hover:bg-indigo-100 dark:hover:bg-indigo-900 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800/60 transition cursor-pointer flex items-center space-x-1"
-                    title="View PDF directly in Kaelixo"
+                    title="View PDF directly in MayaChat"
                   >
                     <Eye className="w-3.5 h-3.5" />
                     <span className="hidden sm:inline">Preview</span>

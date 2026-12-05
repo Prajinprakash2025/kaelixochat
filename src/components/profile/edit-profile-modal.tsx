@@ -34,7 +34,7 @@ export function EditProfileModal({
   currentUser,
   departments: _departments,
   onSaveProfile,
-  companyName = "Kaelixo",
+  companyName = "MayaChat",
 }: EditProfileModalProps) {
   const nameInputId = useId();
   const displayNameInputId = useId();

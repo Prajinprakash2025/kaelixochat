@@ -63,7 +63,7 @@ export function PreferencesModal({ isOpen, onClose, defaultTab = "appearance" }:
 
   const handleShareTheme = () => {
     navigator.clipboard?.writeText(
-      `Check out my Kaelixo theme "${currentTheme.name}" with accent ${currentTheme.accentColor}!`
+      `Check out my MayaChat theme "${currentTheme.name}" with accent ${currentTheme.accentColor}!`
     );
     setCopiedShare(true);
     setTimeout(() => setCopiedShare(false), 2000);
@@ -84,7 +84,7 @@ export function PreferencesModal({ isOpen, onClose, defaultTab = "appearance" }:
     { id: "audio_video", label: "Audio and video", icon: Video },
     { id: "connected_accounts", label: "Connected accounts", icon: Link2 },
     { id: "privacy_visibility", label: "Privacy and visibility", icon: Lock },
-    { id: "kaelixo_ai", label: "Kaelixo AI", icon: Sparkles },
+    { id: "kaelixo_ai", label: "MayaChat AI", icon: Sparkles },
     { id: "advanced", label: "Advanced", icon: Sliders },
   ];
 
@@ -174,7 +174,7 @@ export function PreferencesModal({ isOpen, onClose, defaultTab = "appearance" }:
                   <div>
                     <h3 className="text-xs font-bold text-neutral-900 dark:text-white">Colour mode</h3>
                     <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
-                      Choose if Kaelixo&apos;s appearance should be light or dark, or follow your computer&apos;s settings.
+                      Choose if MayaChat&apos;s appearance should be light or dark, or follow your computer&apos;s settings.
                     </p>
                   </div>
 
@@ -502,7 +502,7 @@ export function PreferencesModal({ isOpen, onClose, defaultTab = "appearance" }:
                 <div className="flex items-center space-x-3 p-4 rounded-2xl bg-gradient-to-r from-indigo-500/10 via-purple-500/10 to-pink-500/10 border border-indigo-200 dark:border-indigo-900/50">
                   <Sparkles className="w-6 h-6 text-indigo-600 dark:text-indigo-400 flex-shrink-0" />
                   <div>
-                    <h3 className="text-xs font-bold text-neutral-900 dark:text-white">Kaelixo AI Assistant</h3>
+                    <h3 className="text-xs font-bold text-neutral-900 dark:text-white">MayaChat AI Assistant</h3>
                     <p className="text-[11px] text-neutral-600 dark:text-neutral-400 mt-0.5">
                       Intelligent thread summaries, context-aware smart replies, and productivity templates.
                     </p>
@@ -545,7 +545,7 @@ export function PreferencesModal({ isOpen, onClose, defaultTab = "appearance" }:
                     {categories.find((c) => c.id === activeTab)?.label}
                   </h3>
                   <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                    Configuration options for {categories.find((c) => c.id === activeTab)?.label} are active and synced to your Kaelixo account.
+                    Configuration options for {categories.find((c) => c.id === activeTab)?.label} are active and synced to your MayaChat account.
                   </p>
                   <div className="p-4 rounded-2xl bg-neutral-50 dark:bg-neutral-950/50 border border-neutral-200 dark:border-neutral-800 text-xs text-neutral-600 dark:text-neutral-400">
                     ✓ All defaults optimized for enterprise team collaboration.

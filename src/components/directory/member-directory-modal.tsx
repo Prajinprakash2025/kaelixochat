@@ -599,7 +599,7 @@ export function MemberDirectoryModal({
                         </span>
                       </div>
                       <p className="text-xs text-neutral-500 dark:text-neutral-400 mb-3">
-                        {dept.description || "Active department within Kaelixo workspace."}
+                        {dept.description || "Active department within MayaChat workspace."}
                       </p>
                       <div className="flex items-center justify-between pt-2 border-t border-neutral-100 dark:border-neutral-800 text-xs">
                         <span className="text-neutral-400 font-medium">Team Size</span>
@@ -666,7 +666,7 @@ export function MemberDirectoryModal({
                             {org.name}
                           </h4>
                           <p className="text-xs text-neutral-400 font-mono truncate">
-                            kaelixo.com/{org.slug || org.id}
+                            mayachat.com/{org.slug || org.id}
                           </p>
                         </div>
                       </div>

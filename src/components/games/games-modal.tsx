@@ -126,7 +126,7 @@ export function GamesModal({
             </div>
             <div>
               <div className="flex items-center space-x-2">
-                <h3 className="text-base font-bold text-white">Kaelixo Team Arcade</h3>
+                <h3 className="text-base font-bold text-white">MayaChat Team Arcade</h3>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-emerald-950 text-emerald-400 border border-emerald-800">
                   DUO & TEAM
                 </span>

@@ -370,7 +370,7 @@ export function EditCompanyModal({
                     <span>Workspace Deletion Not Allowed</span>
                   </div>
                   <p className="text-xs text-amber-700 dark:text-amber-300/90 leading-relaxed">
-                    <strong>{activeOrg.name}</strong> is currently your only active workspace. Kaelixo requires at least one workspace to be available. To delete this workspace, create or join another workspace first.
+                    <strong>{activeOrg.name}</strong> is currently your only active workspace. MayaChat requires at least one workspace to be available. To delete this workspace, create or join another workspace first.
                   </p>
                 </div>
               ) : (

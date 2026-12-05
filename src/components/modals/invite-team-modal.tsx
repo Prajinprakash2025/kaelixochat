@@ -105,7 +105,7 @@ export function InviteTeamModal({
   };
 
   const handleWhatsAppShare = () => {
-    const text = `Join ${activeOrg.name} on Kaelixo:\n\nWorkspace Link: ${inviteUrl}\nInvite Code: ${inviteCode}\n\nEnter the invite code when signing in to join our channels!`;
+    const text = `Join ${activeOrg.name} on MayaChat:\n\nWorkspace Link: ${inviteUrl}\nInvite Code: ${inviteCode}\n\nEnter the invite code when signing in to join our channels!`;
     const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
     window.open(waUrl, "_blank");
   };
@@ -241,8 +241,8 @@ export function InviteTeamModal({
             </button>
             <button
               onClick={() => {
-                const subject = `Invitation to join ${activeOrg.name} on Kaelixo`;
-                const body = `Hi,\n\nYou have been invited to join the ${activeOrg.name} workspace on Kaelixo.\n\nDirect Link: ${inviteUrl}\nInvite Code: ${inviteCode}\n\nSee you there!`;
+                const subject = `Invitation to join ${activeOrg.name} on MayaChat`;
+                const body = `Hi,\n\nYou have been invited to join the ${activeOrg.name} workspace on MayaChat.\n\nDirect Link: ${inviteUrl}\nInvite Code: ${inviteCode}\n\nSee you there!`;
                 window.location.href = `mailto:?subject=${encodeURIComponent(
                   subject
                 )}&body=${encodeURIComponent(body)}`;

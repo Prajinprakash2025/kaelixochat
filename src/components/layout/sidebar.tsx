@@ -358,7 +358,7 @@ export function Sidebar({
                     ? "font-bold shadow-xs"
                     : "opacity-80 hover:opacity-100 hover:bg-white/10 dark:hover:bg-white/10"
                 }`}
-                title="Kaelixo Music & Live Jam"
+                title="MayaChat Music & Live Jam"
               >
                 <Headphones className="w-4 h-4 text-emerald-400" />
                 <span className="text-[10px] mt-0.5 font-medium leading-none">Music</span>

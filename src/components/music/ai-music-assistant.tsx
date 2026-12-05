@@ -75,7 +75,7 @@ export function AiMusicAssistant({
     {
       id: "welcome",
       sender: "ai",
-      text: "👋 Hi! I'm your Kaelixo AI Music Assistant. Tell me what to play, say 'Next', 'Volume 80%', 'Pause', or ask for any song in English or Manglish!",
+      text: "👋 Hi! I'm your MayaChat AI Music Assistant. Tell me what to play, say 'Next', 'Volume 80%', 'Pause', or ask for any song in English or Manglish!",
       timestamp: "Just now",
     },
   ]);
@@ -223,7 +223,7 @@ export function AiMusicAssistant({
       localStorage.setItem("kaelixo_ai_voice_name", voiceName);
       localStorage.setItem("kaelixo_ai_voice_personality", "custom");
     }
-    speakText("Testing this voice sound for Kaelixo AI DJ.", voiceName, "custom");
+    speakText("Testing this voice sound for MayaChat AI DJ.", voiceName, "custom");
   };
 
   // Initialize Speech Recognition
@@ -742,7 +742,7 @@ export function AiMusicAssistant({
             <div>
               <div className="flex items-center space-x-1.5">
                 <h3 className="text-sm font-black text-neutral-900 dark:text-white leading-tight">
-                  Kaelixo AI DJ
+                  MayaChat AI DJ
                 </h3>
                 <span className="px-1.5 py-0.2 rounded-full bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-[9px] font-extrabold uppercase tracking-wider">
                   Live
@@ -805,7 +805,7 @@ export function AiMusicAssistant({
               </span>
               <button
                 type="button"
-                onClick={() => speakText("Hey Prajin! I am your Kaelixo AI DJ. Testing my voice sound for you!")}
+                onClick={() => speakText("Hey Prajin! I am your MayaChat AI DJ. Testing my voice sound for you!")}
                 className="text-[10px] font-bold text-purple-600 dark:text-purple-400 hover:underline flex items-center space-x-1 cursor-pointer"
               >
                 <PlayCircle className="w-3 h-3" />

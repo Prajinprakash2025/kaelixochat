@@ -88,7 +88,7 @@ import { canRemoveMember } from "@/utils/permissions";
 const DEFAULT_ORGS: Organization[] = [
   {
     id: "11111111-1111-1111-1111-111111111111",
-    name: "Kaelixo HQ",
+    name: "MayaChat HQ",
     slug: "kaelixo-hq",
     invite_code: "KAELIXO-938c7e",
     plan: "pro",
@@ -701,7 +701,7 @@ export default function KaelixoApp() {
       role: data.role,
       department: data.department,
       status: "online",
-      statusText: "Just joined Kaelixo",
+      statusText: "Just joined MayaChat",
       statusEmoji: "👋",
       online: true,
       isActive: true,
@@ -3342,7 +3342,7 @@ export default function KaelixoApp() {
           )}
         </div>
 
-        {/* Center: Search Kaelixo Pill */}
+        {/* Center: Search MayaChat Pill */}
         <button
           type="button"
           onClick={() => setIsSearchModalOpen(true)}
@@ -3352,11 +3352,11 @@ export default function KaelixoApp() {
             color: "var(--theme-header-search-text, #ffffff)",
           }}
           className="flex items-center justify-between w-96 max-w-md h-7 px-3 rounded-lg border text-xs shadow-xs hover:opacity-95 transition cursor-pointer"
-          title="Search Kaelixo (Ctrl+K)"
+          title="Search MayaChat (Ctrl+K)"
         >
           <div className="flex items-center space-x-2 truncate">
             <Search className="w-3.5 h-3.5 opacity-80 flex-shrink-0" />
-            <span className="truncate opacity-90">Search {activeOrg.name || "Kaelixo"}</span>
+            <span className="truncate opacity-90">Search {activeOrg.name || "MayaChat"}</span>
           </div>
           <kbd
             style={{

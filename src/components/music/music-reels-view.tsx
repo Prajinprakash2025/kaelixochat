@@ -1285,7 +1285,7 @@ export function MusicReelsView({
                   #Music2025
                 </span>
                 <span className="text-xs font-semibold text-purple-400 hover:underline cursor-pointer">
-                  #KaelixoJam
+                  #MayaChatJam
                 </span>
               </div>
             </div>

@@ -260,7 +260,7 @@ export function SyncedMusicPlayer({
             ) : (
               <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-neutral-800 text-neutral-400">
                 <Sparkles className="w-3 h-3 text-amber-400" />
-                <span>Kaelixo Lounge</span>
+                <span>MayaChat Lounge</span>
               </span>
             )}
 

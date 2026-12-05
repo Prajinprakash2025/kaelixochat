@@ -91,7 +91,7 @@ export function InstallPwaButton() {
       <button
         type="button"
         onClick={handleInstallClick}
-        title="Install Kaelixo as standalone Desktop or Mobile App"
+        title="Install MayaChat as standalone Desktop or Mobile App"
         className="flex items-center space-x-1.5 px-2.5 py-1.5 sm:px-3 sm:py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-indigo-600 hover:from-emerald-500 hover:to-indigo-500 text-white font-bold text-xs shadow-md shadow-emerald-600/25 transition-all transform hover:scale-105 active:scale-95 cursor-pointer flex-shrink-0 animate-in fade-in"
       >
         <Download className="w-3.5 h-3.5 stroke-[2.5]" />
@@ -114,7 +114,7 @@ export function InstallPwaButton() {
                 <div className="w-9 h-9 rounded-xl bg-emerald-500 text-white flex items-center justify-center shadow-md">
                   <Laptop className="w-5 h-5" />
                 </div>
-                <h3 className="font-bold text-sm">Install Kaelixo App</h3>
+                <h3 className="font-bold text-sm">Install MayaChat App</h3>
               </div>
               <button
                 onClick={() => setShowInstructionsModal(false)}
@@ -125,7 +125,7 @@ export function InstallPwaButton() {
             </div>
 
             <p className="text-xs text-neutral-600 dark:text-neutral-300 leading-relaxed">
-              Use Kaelixo like full desktop and mobile software with native notifications and offline capabilities:
+              Use MayaChat like full desktop and mobile software with native notifications and offline capabilities:
             </p>
 
             <div className="space-y-2.5 text-xs text-neutral-700 dark:text-neutral-300">
@@ -134,7 +134,7 @@ export function InstallPwaButton() {
                 <div>
                   <div className="font-bold">On PC / Laptop (Chrome & Edge)</div>
                   <div className="text-[11px] text-neutral-500">
-                    Click the <strong>Install</strong> icon in the right side of the URL address bar or browser menu (⋮) → &quot;Install Kaelixo&quot;.
+                    Click the <strong>Install</strong> icon in the right side of the URL address bar or browser menu (⋮) → &quot;Install MayaChat&quot;.
                   </div>
                 </div>
               </div>

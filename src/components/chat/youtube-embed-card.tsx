@@ -278,7 +278,7 @@ export function YouTubeEmbedCard({
               color: themeTextColor,
             }}
             className="px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-1.5 shadow-xs hover:brightness-110 cursor-pointer"
-            title={isThisPlayingInJam ? "Pause Jam" : "Stream synchronously with your team in Kaelixo Jam"}
+            title={isThisPlayingInJam ? "Pause Jam" : "Stream synchronously with your team in MayaChat Jam"}
           >
             {isThisPlayingInJam ? (
               <>

@@ -536,7 +536,7 @@ export function FilesDrawer({
           <div className="flex items-center space-x-2">
             <HardDrive className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" />
             <span style={{ color: "var(--theme-sidebar-muted, #94a3b8)" }}>
-              Kaelixo Encrypted Cloud Storage
+              MayaChat Encrypted Cloud Storage
             </span>
           </div>
           <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">

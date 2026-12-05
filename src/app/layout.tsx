@@ -23,13 +23,13 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "Kaelixo — Enterprise Team Collaboration & Chat",
+  title: "MayaChat — Enterprise Team Collaboration & Chat",
   description: "Real-time enterprise team collaboration and modern Slack-grade communication platform",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "Kaelixo",
+    title: "MayaChat",
   },
 };
 
