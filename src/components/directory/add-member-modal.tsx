@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useId } from "react";
-import { X, UserPlus, Mail, User, Shield, Building, AlertCircle } from "lucide-react";
+import { X, UserPlus, Mail, User, Shield, Building, AlertCircle, Lock, Eye, EyeOff } from "lucide-react";
 import { WorkspaceMember, Department, DepartmentCode } from "@/types";
 import { isWorkspaceOwner, isDepartmentHead, getAddMemberDepartmentScope } from "@/utils/permissions";
 
@@ -13,6 +13,7 @@ export interface AddMemberModalProps {
   existingEmails: string[];
   onAddMember: (data: {
     email: string;
+    password: string;
     name?: string;
     department: DepartmentCode;
     role: "Member" | "Manager";
@@ -28,6 +29,7 @@ export function AddMemberModal({
   onAddMember,
 }: AddMemberModalProps) {
   const emailInputId = useId();
+  const passwordInputId = useId();
   const nameInputId = useId();
   const deptInputId = useId();
   const roleInputId = useId();
@@ -38,6 +40,8 @@ export function AddMemberModal({
   );
 
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [name, setName] = useState("");
   const [department, setDepartment] = useState<DepartmentCode>(defaultDepartment);
   const [role, setRole] = useState<"Member" | "Manager">("Member");
@@ -86,6 +90,16 @@ export function AddMemberModal({
       return;
     }
 
+    if (!isOwner && !isManager) {
+      setError("Only workspace admins can create staff accounts.");
+      return;
+    }
+
+    if (!password.trim() || password.trim().length < 4) {
+      setError("Please enter a staff password (at least 4 characters).");
+      return;
+    }
+
     const finalName = name.trim() || deriveNameFromEmail(trimmedEmail) || "New Member";
     const finalDept = isLocked ? defaultDepartment : department;
     const finalRole: "Member" | "Manager" = isOwner ? role : "Member";
@@ -94,12 +108,14 @@ export function AddMemberModal({
     try {
       await onAddMember({
         email: trimmedEmail,
+        password: password.trim(),
         name: finalName,
         department: finalDept,
         role: finalRole,
       });
       // Reset form
       setEmail("");
+      setPassword("");
       setName("");
       setDepartment(defaultDepartment);
       setRole("Member");
@@ -169,6 +185,37 @@ export function AddMemberModal({
                 placeholder="colleague@company.com"
                 className="w-full pl-10 pr-4 py-2.5 bg-neutral-50 dark:bg-neutral-800/80 border border-neutral-300 dark:border-neutral-700 rounded-xl text-xs text-neutral-900 dark:text-white placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition"
               />
+            </div>
+          </div>
+
+          {/* Password */}
+          <div>
+            <label
+              htmlFor={passwordInputId}
+              className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1.5"
+            >
+              Staff Password <span className="text-rose-500">*</span>
+            </label>
+            <div className="relative">
+              <Lock className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                id={passwordInputId}
+                type={showPassword ? "text" : "password"}
+                required
+                minLength={4}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Set login password for staff"
+                className="w-full pl-10 pr-10 py-2.5 bg-neutral-50 dark:bg-neutral-800/80 border border-neutral-300 dark:border-neutral-700 rounded-xl text-xs text-neutral-900 dark:text-white placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200 cursor-pointer"
+                title={showPassword ? "Hide password" : "Show password"}
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
             </div>
           </div>
 

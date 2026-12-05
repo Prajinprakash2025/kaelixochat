@@ -700,20 +700,36 @@ export default function KaelixoApp() {
 
   const handleAddMember = async (data: {
     email: string;
+    password: string;
     name?: string;
     department: DepartmentCode;
     role: "Member" | "Manager";
   }) => {
+    const cleanName = data.name || data.email.split("@")[0];
+    const { data: createdRows, error } = await supabase.rpc("admin_create_staff_account", {
+      p_admin_id: currentUser.id,
+      p_email: data.email,
+      p_password: data.password,
+      p_full_name: cleanName,
+      p_department: data.department,
+      p_role: data.role.toLowerCase(),
+    });
+
+    if (error) {
+      throw new Error(error.message || "Failed to create staff account.");
+    }
+
+    const row = Array.isArray(createdRows) ? createdRows[0] : createdRows;
     const newMember: WorkspaceMember = {
-      id: `user-${Date.now()}`,
-      name: data.name || data.email.split("@")[0],
-      displayName: (data.name || data.email.split("@")[0]).toLowerCase().replace(/\s+/g, "."),
-      email: data.email,
-      avatar: `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(
-        data.name || data.email
-      )}`,
-      role: data.role,
-      department: data.department,
+      id: row?.id || `user-${Date.now()}`,
+      name: row?.full_name || cleanName,
+      displayName: (row?.full_name || cleanName).toLowerCase().replace(/\s+/g, "."),
+      email: row?.email || data.email,
+      avatar:
+        row?.avatar_url ||
+        `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(cleanName)}`,
+      role: (row?.role as any) || data.role.toLowerCase(),
+      department: (row?.department as any) || data.department,
       status: "online",
       statusText: "Just joined MayaChat",
       statusEmoji: "👋",
@@ -721,7 +737,22 @@ export default function KaelixoApp() {
       isActive: true,
     };
 
-    setTeamMembers((prev) => [...prev, newMember]);
+    setTeamMembers((prev) => {
+      const updated = uniqueMembers([...prev, newMember], currentUser.id, currentUser.name);
+      try {
+        localStorage.setItem("kaelixo_team_members", JSON.stringify(updated));
+      } catch {}
+      return updated;
+    });
+
+    setActiveToast({
+      id: `toast-${Date.now()}`,
+      senderName: "Workspace Admin",
+      content: `Created staff account for ${newMember.name} (${newMember.email}).`,
+      channelName: activeOrg.name,
+      channelId: activeChannelId,
+      messageId: "",
+    });
   };
 
   const handleRemoveMember = async (memberId: string) => {

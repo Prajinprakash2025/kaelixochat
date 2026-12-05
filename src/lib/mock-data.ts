@@ -46,7 +46,7 @@ export const DEPARTMENTS: Department[] = [
 export const CURRENT_USER: WorkspaceMember = {
   id: "user-prajin-prakash",
   name: "Prajin Prakash",
-  email: "prajin@kaelixo.com",
+  email: "prajin@mayachat.com",
   avatar: "https://untypucxdpgxnfezzwuo.supabase.co/storage/v1/object/public/kaelixo-attachments/avatars/user-aparna-sharma/1794211392212-IMG_20260622_000048_052.webp",
   role: "owner",
   department: "management",
@@ -54,32 +54,8 @@ export const CURRENT_USER: WorkspaceMember = {
   statusText: "🚀 Building MayaChat",
 };
 
-export const HARI_USER: WorkspaceMember = {
-  id: "user-hari",
-  name: "Hari",
-  email: "hari@kaelixo.com",
-  avatar: "https://api.dicebear.com/7.x/bottts/svg?seed=Hari",
-  role: "member",
-  department: "dev",
-  status: "online",
-  statusText: "💻 Development",
-};
-
-export const SHAHIN_USER: WorkspaceMember = {
-  id: "user-shahin",
-  name: "Shahin",
-  email: "shahin@mayachat.com",
-  avatar: "https://api.dicebear.com/7.x/bottts/svg?seed=Shahin",
-  role: "member",
-  department: "dev",
-  status: "online",
-  statusText: "⚡ Testing MayaChat",
-};
-
 export const TEAM_MEMBERS: WorkspaceMember[] = [
   CURRENT_USER,
-  HARI_USER,
-  SHAHIN_USER,
 ];
 
 export const INITIAL_CHANNELS: Channel[] = [
@@ -156,7 +132,7 @@ export const INITIAL_MESSAGES: Record<string, Message[]> = {
     {
       id: "msg-gen-1",
       channelId: "33333333-3333-3333-3333-333333333332",
-      sender: HARI_USER,
+      sender: CURRENT_USER,
       content: "Good morning team! Have a great productive day everyone ☕✨",
       createdAt: "10:05 AM",
       reactions: createReactionsArray([{ emoji: "☕", count: 2, users: ["user-prajin-prakash", "user-hari"] }]),
@@ -174,7 +150,7 @@ export const INITIAL_MESSAGES: Record<string, Message[]> = {
     {
       id: "0a4f29b0-a070-4f46-bc4d-d881fb7aa643",
       channelId: "33333333-3333-3333-3333-333333333333",
-      sender: HARI_USER,
+      sender: CURRENT_USER,
       content: "Next.js 16 + Supabase Realtime setup is live and connected. All messages sync instantly across workspaces.",
       createdAt: "10:12 AM",
       reactions: createReactionsArray([{ emoji: "🔥", count: 2, users: ["user-prajin-prakash", "user-hari"] }]),
@@ -185,7 +161,7 @@ export const INITIAL_MESSAGES: Record<string, Message[]> = {
     {
       id: "msg-teach-1",
       channelId: "33333333-3333-3333-3333-333333333334",
-      sender: HARI_USER,
+      sender: CURRENT_USER,
       content: "Session notes and slide deck for Q4 Onboarding are uploaded. Please drop any questions or feedback in this thread 📖",
       createdAt: "09:45 AM",
       reactions: createReactionsArray([{ emoji: "👍", count: 2, users: ["user-prajin-prakash", "user-hari"] }]),
