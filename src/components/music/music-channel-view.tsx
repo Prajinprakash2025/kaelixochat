@@ -1872,28 +1872,59 @@ export function MusicChannelView({
     return () => observer.disconnect();
   }, [activeCategory, isLoading, hasMore, fetchCategoryTracks]);
 
-  // Search handler
+  // Search handler with instant local fallback + AbortController
   useEffect(() => {
-    if (!searchQuery.trim()) {
+    const trimmed = searchQuery.trim();
+    if (!trimmed) {
       setSearchResults([]);
       setIsSearching(false);
       return;
     }
+
+    // Immediate local catalog match so user sees results right away
+    const tokens = trimmed.toLowerCase().split(/\s+/).filter(Boolean);
+    const localPool = [...catalogTracks, ...INITIAL_TRENDING_TRACKS];
+    const localMatches: MusicTrack[] = [];
+    const seenLocal = new Set<string>();
+    for (const t of localPool) {
+      if (seenLocal.has(t.id)) continue;
+      const hay = `${t.title} ${t.artist}`.toLowerCase();
+      if (tokens.some((tok) => hay.includes(tok))) {
+        seenLocal.add(t.id);
+        localMatches.push(t);
+      }
+    }
+    if (localMatches.length > 0) {
+      setSearchResults(localMatches.slice(0, 12));
+    }
+
+    const controller = new AbortController();
     const timer = setTimeout(() => {
       setIsSearching(true);
-      fetch(`/api/music/search?q=${encodeURIComponent(searchQuery.trim())}`)
+      fetch(`/api/music/search?q=${encodeURIComponent(trimmed)}`, {
+        signal: controller.signal,
+      })
         .then((res) => res.json())
         .then((data) => {
           if (data.tracks && Array.isArray(data.tracks)) {
-            setSearchResults(
-              data.tracks.filter((t: MusicTrack) => isMusicSongTrack(t.title, t.artist, t.duration || 0))
+            const filtered = data.tracks.filter((t: MusicTrack) =>
+              isMusicSongTrack(t.title, t.artist, t.duration || 0)
             );
+            setSearchResults(filtered.length > 0 ? filtered : localMatches.slice(0, 12));
           }
         })
-        .catch((err) => console.warn("Search error:", err))
+        .catch((err) => {
+          if (err?.name !== "AbortError") {
+            console.warn("Search error:", err);
+          }
+        })
         .finally(() => setIsSearching(false));
-    }, 350);
-    return () => clearTimeout(timer);
+    }, 300);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [searchQuery]);
 
   const showToast = (msg: string) => {
@@ -3874,8 +3905,14 @@ export function MusicChannelView({
             </div>
 
             {/* Search Results Dropdown with "Add to Playlist" Option */}
-            {searchResults.length > 0 && (
+            {searchQuery.trim() && (searchResults.length > 0 || isSearching) && (
               <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-2xl p-2 divide-y divide-neutral-100 dark:divide-neutral-800/60 max-h-80 overflow-y-auto animate-in fade-in slide-in-from-top-1 z-30 relative">
+                {isSearching && searchResults.length === 0 && (
+                  <div className="p-4 flex items-center justify-center space-x-2 text-xs text-neutral-500 dark:text-neutral-400">
+                    <Loader2 className="w-4 h-4 animate-spin" style={{ color: themeAccent }} />
+                    <span>Searching songs for &quot;{searchQuery}&quot;...</span>
+                  </div>
+                )}
                 {searchResults.map((t) => (
                   <div
                     key={t.id}

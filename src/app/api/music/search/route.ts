@@ -761,12 +761,37 @@ export async function GET(request: Request) {
 
     // Keyword Search
     const qHasLongMixIntent = /\b(\d+\s*hours?|\d+\s*hrs?|2\s*hours?|3\s*hours?|non[\s-]*stop|jukebox)\b/i.test(q);
-    const searchTracks = await searchYouTube(q, 20, qHasLongMixIntent);
+    const ytTracks = await searchYouTube(q, 20, qHasLongMixIntent);
+
+    // Augment with matching curated catalog tracks if YouTube returned fewer than 8 songs
+    const combinedTracks = [...ytTracks];
+    if (combinedTracks.length < 8) {
+      const tokens = q
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, " ")
+        .split(/\s+/)
+        .filter((w) => w.length >= 2);
+      const seenIds = new Set(combinedTracks.map((t) => t.id));
+      for (const [catKey, catVal] of Object.entries(CATEGORY_CATALOG)) {
+        const catMatch = tokens.some(
+          (tok) => catKey.includes(tok) || catVal.name.toLowerCase().includes(tok)
+        );
+        for (const t of catVal.tracks) {
+          if (seenIds.has(t.id)) continue;
+          const hay = `${t.title} ${t.artist}`.toLowerCase();
+          if (catMatch || tokens.some((tok) => hay.includes(tok))) {
+            seenIds.add(t.id);
+            combinedTracks.push(t);
+          }
+        }
+      }
+    }
+
     return NextResponse.json({
       success: true,
       query: q,
-      tracks: searchTracks,
-      hasMore: searchTracks.length >= 10,
+      tracks: combinedTracks.slice(0, 20),
+      hasMore: combinedTracks.length >= 10,
     });
   }
 
