@@ -318,13 +318,15 @@ export default function KaelixoApp() {
         if (Array.isArray(parsedNotifs)) setNotifications(parsedNotifs);
       }
 
-      // Persist & restore active chat (Channel or DM) across page refreshes
+      // Persist & restore active chat (Channel or DM) across page refreshes,
+      // but always land on the mobile main page ("tabs") first and never auto-open #music
       const savedChannelId = localStorage.getItem("kaelixo_active_channel_id");
       const savedDmRecipient = localStorage.getItem("kaelixo_active_dm_recipient");
-      const savedMobileView = localStorage.getItem("kaelixo_mobile_view_mode");
-      if (savedMobileView === "chat" || savedMobileView === "tabs") {
-        setMobileViewMode(savedMobileView);
-      }
+      setMobileViewMode("tabs");
+
+      const isSavedMusicChannel =
+        savedChannelId === "33333333-3333-3333-3333-333333333337" ||
+        INITIAL_CHANNELS.some((c) => c.id === savedChannelId && c.name === "music");
 
       if (savedDmRecipient) {
         try {
@@ -361,7 +363,7 @@ export default function KaelixoApp() {
             setActiveDmRecipient(null);
           }
         } catch {}
-      } else if (savedChannelId) {
+      } else if (savedChannelId && !isSavedMusicChannel) {
         setActiveChannelId(savedChannelId);
       }
     } catch {}
