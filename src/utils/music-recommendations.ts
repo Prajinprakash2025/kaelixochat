@@ -591,3 +591,156 @@ export function isMusicSongTrack(
 
   return true;
 }
+
+
+// =========================================================================
+// PER-USER PERSONALIZED MUSIC TASTE ENGINE
+// =========================================================================
+export interface UserMusicTaste {
+  languages: Record<string, number>;
+  artists: Record<string, number>;
+  recentQueries: string[];
+  updatedAt: number;
+}
+
+const EMPTY_TASTE: UserMusicTaste = {
+  languages: {},
+  artists: {},
+  recentQueries: [],
+  updatedAt: 0,
+};
+
+function getTasteStorageKey(userId: string): string {
+  return `mayachat_music_taste_${(userId || "guest").toLowerCase().trim()}`;
+}
+
+export function loadUserTaste(userId: string): UserMusicTaste {
+  if (typeof window === "undefined") return { ...EMPTY_TASTE };
+  try {
+    const raw = localStorage.getItem(getTasteStorageKey(userId));
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object") {
+        return {
+          languages: parsed.languages || {},
+          artists: parsed.artists || {},
+          recentQueries: Array.isArray(parsed.recentQueries) ? parsed.recentQueries : [],
+          updatedAt: parsed.updatedAt || 0,
+        };
+      }
+    }
+  } catch {}
+  return { ...EMPTY_TASTE };
+}
+
+function detectLanguageFromQuery(query: string): MusicLanguage | "lofi" {
+  const q = query.toLowerCase();
+  if (/(malayalam|kerala|aavesham|manjummel|premalu|sushin|dabzee|vineeth|ks harisankar|vidhu|shaan rahman)/.test(q)) return "malayalam";
+  if (/(tamil|kollywood|anirudh|rahman|yuvan|harris|ilayaraja|vijay|leo|jailer)/.test(q)) return "tamil";
+  if (/(hindi|bollywood|arijit|pritam|shreya|atif|jubin|kesariya|tum hi ho)/.test(q)) return "hindi";
+  if (/(k-?pop|korean|bts|blackpink|jungkook|newjeans|stray kids)/.test(q)) return "kpop";
+  if (/(lo-?fi|lofi|chill|study|ambient|beats)/.test(q)) return "lofi";
+  if (/(punjabi|diljit|ap dhillon|sidhu|karan aujla)/.test(q)) return "punjabi";
+  if (/(english|pop|weeknd|taylor swift|dua lipa|ed sheeran|billboard|drake|eminem)/.test(q)) return "english";
+  return "general";
+}
+
+export function recordTasteSignal(
+  userId: string,
+  signal: { track?: MusicTrack; query?: string; weight?: number }
+): UserMusicTaste {
+  const current = loadUserTaste(userId);
+  const weight = signal.weight ?? 2;
+  const next: UserMusicTaste = {
+    languages: { ...current.languages },
+    artists: { ...current.artists },
+    recentQueries: [...current.recentQueries],
+    updatedAt: Date.now(),
+  };
+
+  if (signal.track) {
+    const lang = detectMusicLanguage(signal.track);
+    if (lang && lang !== "general") {
+      next.languages[lang] = (next.languages[lang] || 0) + weight;
+    }
+    const rawArtist = cleanRawArtist(signal.track.artist || "");
+    const primaryArtist = rawArtist.split(",")[0]?.trim();
+    if (
+      primaryArtist &&
+      primaryArtist.length >= 2 &&
+      !/^(youtube|spotify|various|music|vevo|sony|t-series|think music)/i.test(primaryArtist)
+    ) {
+      next.artists[primaryArtist] = (next.artists[primaryArtist] || 0) + weight;
+    }
+  }
+
+  if (signal.query && signal.query.trim().length >= 2) {
+    const q = signal.query.trim();
+    const lang = detectLanguageFromQuery(q);
+    if (lang !== "general") {
+      next.languages[lang] = (next.languages[lang] || 0) + weight;
+    }
+    next.recentQueries = [q, ...next.recentQueries.filter((x) => x.toLowerCase() !== q.toLowerCase())].slice(0, 8);
+  }
+
+  if (typeof window !== "undefined") {
+    try {
+      localStorage.setItem(getTasteStorageKey(userId), JSON.stringify(next));
+    } catch {}
+  }
+
+  return next;
+}
+
+export function getTopTasteForUser(taste: UserMusicTaste): {
+  category: string;
+  topArtist: string | null;
+  topLanguage: string | null;
+  label: string;
+} {
+  const langEntries = Object.entries(taste.languages || {}).sort((a, b) => b[1] - a[1]);
+  const artistEntries = Object.entries(taste.artists || {}).sort((a, b) => b[1] - a[1]);
+
+  const topLang = langEntries[0]?.[0] || null;
+  const topArtist = artistEntries[0]?.[0] || null;
+
+  const langToCategory: Record<string, string> = {
+    malayalam: "malayalam",
+    tamil: "tamil",
+    hindi: "hindi",
+    kpop: "korean",
+    lofi: "lofi",
+    punjabi: "punjabi",
+    english: "english",
+  };
+
+  const langLabelMap: Record<string, string> = {
+    malayalam: "Malayalam",
+    tamil: "Tamil",
+    hindi: "Hindi",
+    kpop: "K-Pop",
+    lofi: "Lo-Fi",
+    punjabi: "Punjabi",
+    english: "English Pop",
+  };
+
+  if (!topLang && !topArtist) {
+    return {
+      category: "trending",
+      topArtist: null,
+      topLanguage: null,
+      label: "Trending Now",
+    };
+  }
+
+  const category = (topLang && langToCategory[topLang]) || "trending";
+  const langLabel = (topLang && langLabelMap[topLang]) || "";
+  const label = [langLabel, topArtist].filter(Boolean).join(" • ") || "Personalized Mix";
+
+  return {
+    category,
+    topArtist,
+    topLanguage: topLang,
+    label,
+  };
+}

@@ -55,7 +55,13 @@ import { ShareSongModal } from "./share-song-modal";
 import { EditPlaylistModal } from "./edit-playlist-modal";
 import { useMusic } from "@/context/music-context";
 import { usePreferences } from "@/context/preferences-context";
-import { isMusicSongTrack } from "@/utils/music-recommendations";
+import {
+  isMusicSongTrack,
+  loadUserTaste,
+  recordTasteSignal,
+  getTopTasteForUser,
+  UserMusicTaste,
+} from "@/utils/music-recommendations";
 
 // Helper to determine optimal text color (dark vs white) for high contrast on any theme accent color
 export function getContrastTextColor(hexColor?: string): string {
@@ -491,6 +497,7 @@ const DEFAULT_PLAYLIST_TRACKS: Record<string, MusicTrack[]> = {
 
 // Rich Categories & Radios
 const PRESET_CATEGORIES: MusicCategory[] = [
+  { id: "for-you", name: "For You", icon: "✨", group: "mood" },
   { id: "trending", name: "Trending Now", icon: "🔥", group: "language" },
   { id: "malayalam", name: "Malayalam (Kerala)", icon: "🌴", group: "language" },
   { id: "tamil", name: "Tamil Viral", icon: "⚡", group: "language" },
@@ -1675,7 +1682,10 @@ export function MusicChannelView({
   // Dynamic Content & Playlists
   const [trendingTracks, setTrendingTracks] = useState<MusicTrack[]>(INITIAL_TRENDING_TRACKS);
   const [playlists, setPlaylists] = useState<Playlist[]>(INITIAL_PLAYLISTS);
-  const [activeCategory, setActiveCategory] = useState<string>("trending");
+  const [activeCategory, setActiveCategory] = useState<string>("for-you");
+  const [userTaste, setUserTaste] = useState<UserMusicTaste>(() =>
+    loadUserTaste(currentUser?.id || "guest")
+  );
   const [catalogTracks, setCatalogTracks] = useState<MusicTrack[]>(INITIAL_TRENDING_TRACKS);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [page, setPage] = useState<number>(1);
@@ -1803,16 +1813,34 @@ export function MusicChannelView({
           (c) => c.group === selectedGroup || (selectedGroup === "custom" && c.group === "custom")
         );
 
-  // Fetch Tracks from YouTube API for active category
+  // Sync taste profile when user switches account
+  useEffect(() => {
+    setUserTaste(loadUserTaste(currentUser?.id || "guest"));
+    if (activeCategory === "for-you") {
+      setPage(1);
+      setHasMore(true);
+    }
+  }, [currentUser?.id]);
+
+  // Fetch Tracks from YouTube API for active category (with personalized For You taste)
   const fetchCategoryTracks = useCallback(
     async (cat: string, pageNum: number, append: boolean = false) => {
       if (loadingMoreRef.current && append) return;
       loadingMoreRef.current = true;
       setIsLoading(true);
       try {
-        const res = await fetch(
-          `/api/music/search?category=${encodeURIComponent(cat)}&page=${pageNum}&seed=${Date.now()}`
-        );
+        const tasteInfo = getTopTasteForUser(loadUserTaste(currentUser?.id || "guest"));
+        let apiUrl = `/api/music/search?category=${encodeURIComponent(cat)}&page=${pageNum}&seed=${Date.now()}`;
+        if (cat === "for-you") {
+          if (pageNum === 1 && tasteInfo.topArtist) {
+            const q = `${tasteInfo.topArtist} ${tasteInfo.topLanguage || ""} songs`.trim();
+            apiUrl = `/api/music/search?q=${encodeURIComponent(q)}`;
+          } else {
+            apiUrl = `/api/music/search?category=${encodeURIComponent(tasteInfo.category)}&page=${pageNum}&seed=${Date.now()}`;
+          }
+        }
+
+        const res = await fetch(apiUrl);
         const data = await res.json();
         if (data.tracks && data.tracks.length > 0) {
           const isMixCat = cat === "long-mixes" || cat === "mixes";
@@ -1827,7 +1855,7 @@ export function MusicChannelView({
             });
           } else {
             setCatalogTracks(validated);
-            if (cat === "trending") {
+            if (cat === "trending" || cat === "for-you") {
               setTrendingTracks(validated.slice(0, 5));
             }
           }
@@ -1840,7 +1868,7 @@ export function MusicChannelView({
         loadingMoreRef.current = false;
       }
     },
-    []
+    [currentUser?.id]
   );
 
   // Reset and load when category changes
@@ -1900,6 +1928,7 @@ export function MusicChannelView({
 
     const controller = new AbortController();
     const timer = setTimeout(() => {
+      setUserTaste(recordTasteSignal(currentUser?.id || "guest", { query: trimmed, weight: 2 }));
       setIsSearching(true);
       fetch(`/api/music/search?q=${encodeURIComponent(trimmed)}`, {
         signal: controller.signal,
@@ -1946,6 +1975,7 @@ export function MusicChannelView({
   // Play Track Handler
   const handlePlaySong = (track: MusicTrack, playlistPool?: MusicTrack[]) => {
     unlockMobileAudio();
+    setUserTaste(recordTasteSignal(currentUser?.id || "guest", { track, weight: 3 }));
     if (currentTrack?.id === track.id) {
       togglePlay();
     } else {
@@ -1963,6 +1993,7 @@ export function MusicChannelView({
 
     let newLikedTracks: MusicTrack[];
     if (isLiked) {
+      setUserTaste(recordTasteSignal(currentUser?.id || "guest", { track, weight: 5 }));
       newLikedTracks = [track, ...likedTracks.filter((t) => t.id !== track.id)];
       showToast(`❤️ Saved to Liked Songs`);
     } else {
@@ -4736,10 +4767,15 @@ export function MusicChannelView({
 
             {/* ENDLESS RECOMMENDATIONS GRID (YouTube 1:1 Parity) */}
             <div className="space-y-4 pt-2">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-extrabold text-neutral-800 dark:text-neutral-300 uppercase tracking-wider flex items-center space-x-1.5">
                   <span className="w-2 h-2 rounded-full animate-pulse" style={{ backgroundColor: themeAccent }} />
                   <span>{allCategories.find((c) => c.id === activeCategory)?.name || activeCategory}</span>
+                  {activeCategory === "for-you" && (
+                    <span className="text-[11px] font-semibold normal-case text-emerald-600 dark:text-emerald-400">
+                      ({getTopTasteForUser(userTaste).label})
+                    </span>
+                  )}
                   <span className="text-neutral-500 font-normal">• Endless Stream (Page {page})</span>
                 </span>
                 <span
