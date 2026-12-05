@@ -176,7 +176,7 @@ export function FloatingMusicBar() {
     window.addEventListener("touchend", handleTouchEnd);
   };
 
-  if (!currentTrack || isDismissed) return null;
+  if (!currentTrack || isDismissed || !hasJoinedJam) return null;
 
   const handleOpenPlayer = () => {
     unlockMobileAudio();
