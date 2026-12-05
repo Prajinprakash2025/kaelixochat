@@ -57,9 +57,9 @@ export function FloatingMusicBar() {
   // Load saved position or default safely above chat composer (bottom: 120px, right: 24px)
   useEffect(() => {
     if (typeof window !== "undefined") {
-      const saved = sessionStorage.getItem("kaelixo-floating-music-pos");
-      if (saved) {
-        try {
+      try {
+        const saved = sessionStorage.getItem("kaelixo-floating-music-pos");
+        if (saved) {
           const parsed = JSON.parse(saved);
           if (typeof parsed.x === "number" && typeof parsed.y === "number") {
             // Validate still on screen
@@ -68,8 +68,8 @@ export function FloatingMusicBar() {
             setPosition({ x: validX, y: validY });
             return;
           }
-        } catch {}
-      }
+        }
+      } catch {}
       // Default position: floating well above bottom chat composer (bottom: 120px)
       const barWidth = 350;
       const defaultX = Math.max(16, window.innerWidth - barWidth - 24);
@@ -112,7 +112,9 @@ export function FloatingMusicBar() {
 
       const nextPos = { x: newX, y: newY };
       setPosition(nextPos);
-      sessionStorage.setItem("kaelixo-floating-music-pos", JSON.stringify(nextPos));
+      try {
+        sessionStorage.setItem("kaelixo-floating-music-pos", JSON.stringify(nextPos));
+      } catch {}
     };
 
     const handleMouseUp = () => {

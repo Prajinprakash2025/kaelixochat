@@ -1157,15 +1157,24 @@ export default function KaelixoApp() {
           });
           setActiveChannelId((prev) => {
             // If user is currently in a DM, do not override with first channel
-            const savedDm = typeof window !== "undefined" ? localStorage.getItem("kaelixo_active_dm_recipient") : null;
+            let savedDm: string | null = null;
+            let savedCh: string | null = null;
+            try {
+              if (typeof window !== "undefined") {
+                savedDm = localStorage.getItem("kaelixo_active_dm_recipient");
+                savedCh = localStorage.getItem("kaelixo_active_channel_id");
+              }
+            } catch {}
             if (savedDm || activeDmRecipient) return prev;
 
             if (prev && formatted.some((c) => c.id === prev)) return prev;
 
-            const savedCh = typeof window !== "undefined" ? localStorage.getItem("kaelixo_active_channel_id") : null;
-            if (savedCh && formatted.some((c) => c.id === savedCh)) return savedCh;
+            if (savedCh) {
+              const matched = formatted.find((c) => c.id === savedCh && c.name !== "music");
+              if (matched) return matched.id;
+            }
 
-            const firstNonDm = formatted.find((c) => !c.isDm) || formatted[0];
+            const firstNonDm = formatted.find((c) => !c.isDm && c.name !== "music") || formatted[0];
             return firstNonDm ? firstNonDm.id : prev;
           });
           setIsLiveConnected(true);

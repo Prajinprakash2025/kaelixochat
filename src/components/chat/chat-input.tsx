@@ -112,20 +112,20 @@ export function ChatInput({
   useEffect(() => {
     // Check initial staged track from window or sessionStorage
     if (typeof window !== "undefined") {
-      const windowTrack = (window as any).__stagedMusicTrack;
-      if (windowTrack) {
-        setStagedTrack(windowTrack);
-        (window as any).__stagedMusicTrack = null;
-        sessionStorage.removeItem("kaelixo-staged-music-track");
-      } else {
-        const stored = sessionStorage.getItem("kaelixo-staged-music-track");
-        if (stored) {
-          try {
+      try {
+        const windowTrack = (window as any).__stagedMusicTrack;
+        if (windowTrack) {
+          setStagedTrack(windowTrack);
+          (window as any).__stagedMusicTrack = null;
+          sessionStorage.removeItem("kaelixo-staged-music-track");
+        } else {
+          const stored = sessionStorage.getItem("kaelixo-staged-music-track");
+          if (stored) {
             setStagedTrack(JSON.parse(stored));
             sessionStorage.removeItem("kaelixo-staged-music-track");
-          } catch {}
+          }
         }
-      }
+      } catch {}
     }
 
     const handleStageTrack = (e: Event) => {
