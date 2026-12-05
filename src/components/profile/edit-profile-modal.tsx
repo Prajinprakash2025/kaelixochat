@@ -79,30 +79,76 @@ export function EditProfileModal({
 
   if (!isOpen) return null;
 
-  const handleImageFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const compressProfileImage = (file: File): Promise<{ file: File; dataUrl: string }> => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("Could not read selected image."));
+      reader.onload = () => {
+        const rawUrl = typeof reader.result === "string" ? reader.result : "";
+        const img = new Image();
+        img.onerror = () => resolve({ file, dataUrl: rawUrl });
+        img.onload = () => {
+          try {
+            const maxDim = 256;
+            const scale = Math.min(1, maxDim / Math.max(img.width || maxDim, img.height || maxDim));
+            const width = Math.max(1, Math.round((img.width || maxDim) * scale));
+            const height = Math.max(1, Math.round((img.height || maxDim) * scale));
+            const canvas = document.createElement("canvas");
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext("2d");
+            if (!ctx) {
+              resolve({ file, dataUrl: rawUrl });
+              return;
+            }
+            ctx.drawImage(img, 0, 0, width, height);
+            const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+            canvas.toBlob(
+              (blob) => {
+                if (blob) {
+                  const compressedFile = new File([blob], "avatar.jpg", { type: "image/jpeg" });
+                  resolve({ file: compressedFile, dataUrl });
+                } else {
+                  resolve({ file, dataUrl });
+                }
+              },
+              "image/jpeg",
+              0.82
+            );
+          } catch {
+            resolve({ file, dataUrl: rawUrl });
+          }
+        };
+        img.src = rawUrl;
+      };
+      reader.readAsDataURL(file);
+    });
+  };
+
+  const handleImageFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (!file.type.startsWith("image/")) {
+    if (file.type && !file.type.startsWith("image/")) {
       setError("Please select a valid image file (PNG, JPG, WebP).");
       return;
     }
 
-    if (file.size > 5 * 1024 * 1024) {
-      setError("Profile image must be less than 5MB.");
+    if (file.size > 20 * 1024 * 1024) {
+      setError("Profile image must be less than 20MB.");
       return;
     }
 
     setError(null);
-    setSelectedFile(file);
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        setAvatar(reader.result);
+    try {
+      const compressed = await compressProfileImage(file);
+      setSelectedFile(compressed.file);
+      if (compressed.dataUrl) {
+        setAvatar(compressed.dataUrl);
       }
-    };
-    reader.readAsDataURL(file);
+    } catch {
+      setError("Could not load selected image. Try another photo.");
+    }
   };
 
   const handleRemovePhoto = () => {
@@ -421,6 +467,9 @@ export function EditProfileModal({
                 ref={fileInputRef}
                 type="file"
                 accept="image/*"
+                onClick={(e) => {
+                  e.currentTarget.value = "";
+                }}
                 onChange={handleImageFileChange}
                 className="hidden"
               />

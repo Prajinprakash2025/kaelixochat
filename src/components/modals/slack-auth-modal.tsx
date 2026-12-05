@@ -529,6 +529,7 @@ export function SlackAuthModal({
 
   // Quick Demo Login switch for testing (preserves real profile photos)
   const handleQuickDemo = (memberName: string, dept?: DepartmentCode, roleVal?: any) => {
+    supabase.auth.signOut({ scope: "local" }).catch(() => {});
     const cleanName = (memberName || "").trim();
     const cleanLower = cleanName.toLowerCase();
 

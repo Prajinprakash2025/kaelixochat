@@ -80,7 +80,9 @@ export function YouTubeEmbedCard({
 
   const currentTrack = musicCtx?.currentTrack;
   const isJamPlaying = Boolean(musicCtx?.isPlaying);
-  const isThisPlayingInJam = currentTrack?.id === videoId && isJamPlaying;
+  const hasJoinedJam = Boolean(musicCtx?.hasJoinedJam);
+  const isThisTrackInJam = currentTrack?.id === videoId && isJamPlaying;
+  const isThisPlayingInJam = isThisTrackInJam && hasJoinedJam;
 
   useEffect(() => {
     if (metaCache.has(videoId)) {
@@ -116,8 +118,13 @@ export function YouTubeEmbedCard({
   const handlePlayInJam = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (!musicCtx) return;
+    musicCtx.unlockMobileAudio();
     if (isThisPlayingInJam) {
       musicCtx.pause();
+      return;
+    }
+    if (isThisTrackInJam && !hasJoinedJam) {
+      musicCtx.joinJam();
       return;
     }
     const track: MusicTrack = {
@@ -284,6 +291,11 @@ export function YouTubeEmbedCard({
               <>
                 <Pause className="w-3.5 h-3.5 fill-current" />
                 <span>Pause Jam</span>
+              </>
+            ) : isThisTrackInJam ? (
+              <>
+                <Headphones className="w-3.5 h-3.5" />
+                <span>Join Jam</span>
               </>
             ) : (
               <>

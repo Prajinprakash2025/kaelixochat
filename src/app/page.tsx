@@ -1029,6 +1029,15 @@ export default function KaelixoApp() {
     supabase.auth.getSession().then(({ data }: any) => {
       const session = data?.session;
       if (!isMounted || !session?.user) return;
+      try {
+        const savedRaw = localStorage.getItem("kaelixo_user");
+        if (savedRaw) {
+          const savedParsed = JSON.parse(savedRaw);
+          if (savedParsed?.id && String(savedParsed.id).startsWith("user-")) {
+            return;
+          }
+        }
+      } catch {}
       const u = session.user;
       const meta = u.user_metadata || {};
       const fullName = meta.full_name || meta.name || u.email?.split("@")[0] || "User";
@@ -1239,18 +1248,28 @@ export default function KaelixoApp() {
             });
 
             // If currentUser profile exists in Supabase with a valid avatar, sync it if id OR name matches
+            let activeLocalUser = currentUser;
+            try {
+              const savedRaw = localStorage.getItem("kaelixo_user");
+              if (savedRaw) {
+                const parsedSaved = JSON.parse(savedRaw);
+                if (parsedSaved?.id) activeLocalUser = parsedSaved;
+              }
+            } catch {}
+
             const currentDbProfile = dbMembers.find(
               (m: any) =>
-                (m.user_id && m.user_id === currentUser.id) ||
-                (m.name && m.name.trim().toLowerCase() === currentUser.name.trim().toLowerCase())
+                (m.user_id && m.user_id === activeLocalUser.id) ||
+                (m.name && m.name.trim().toLowerCase() === activeLocalUser.name.trim().toLowerCase())
             );
             if (
               currentDbProfile &&
               currentDbProfile.avatar &&
-              (!currentDbProfile.avatar.includes("seed=") || !currentUser.avatar) &&
-              currentUser.avatar !== currentDbProfile.avatar
+              (!currentDbProfile.avatar.includes("seed=") || !activeLocalUser.avatar) &&
+              activeLocalUser.avatar !== currentDbProfile.avatar
             ) {
               setCurrentUser((prev) => {
+                if (prev.id !== activeLocalUser.id) return prev;
                 const updated = {
                   ...prev,
                   avatar: currentDbProfile.avatar,
