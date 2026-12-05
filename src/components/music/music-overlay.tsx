@@ -31,7 +31,12 @@ export function HeaderMusicButton() {
 
       <button
         type="button"
-        onClick={() => setIsPlayerOpen(!isPlayerOpen)}
+        onClick={() => {
+          setIsPlayerOpen(false);
+          if (typeof window !== "undefined") {
+            window.dispatchEvent(new CustomEvent("kaelixo:open-music-channel"));
+          }
+        }}
         className={`p-1.5 sm:p-2 rounded-lg transition cursor-pointer relative ${
           isPlaying
             ? "bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"

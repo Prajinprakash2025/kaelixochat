@@ -405,10 +405,22 @@ export default function KaelixoApp() {
   const [isGamesModalOpen, setIsGamesModalOpen] = useState(false);
   const [isFilesDrawerOpen, setIsFilesDrawerOpen] = useState(false);
   const openMusicPlayer = () => {
-    if (typeof window !== "undefined") {
-      window.dispatchEvent(new CustomEvent("kaelixo:toggle-music"));
-    }
+    const musicCh = channels.find((c) => c.name === "music");
+    const targetId = musicCh?.id || "33333333-3333-3333-3333-333333333337";
+    handleSelectRegularChannel(targetId);
+    setMobileViewMode("chat");
   };
+
+  useEffect(() => {
+    const handleOpenMusicChannel = () => {
+      const musicCh = channels.find((c) => c.name === "music");
+      const targetId = musicCh?.id || "33333333-3333-3333-3333-333333333337";
+      handleSelectRegularChannel(targetId);
+      setMobileViewMode("chat");
+    };
+    window.addEventListener("kaelixo:open-music-channel", handleOpenMusicChannel);
+    return () => window.removeEventListener("kaelixo:open-music-channel", handleOpenMusicChannel);
+  }, [channels]);
   const [channelViewTab, setChannelViewTab] = useState<"messages" | "canvas" | "files">("messages");
   const [channelCanvasNotes, setChannelCanvasNotes] = useState<Record<string, string>>({
     "33333333-3333-3333-3333-333333333331": "### Dev Sprint Board & Architecture\n- Slack 1:1 Theme Engine (aubergine, clementine, banana, mood-indigo)\n- Workspace files & attachments browser\n- Single unified top bar search",
