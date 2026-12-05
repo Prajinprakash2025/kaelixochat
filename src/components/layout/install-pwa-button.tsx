@@ -42,6 +42,10 @@ export function InstallPwaButton() {
       const handleBeforeInstallPrompt = (e: Event) => {
         e.preventDefault();
         setDeferredPrompt(e);
+        setIsInstalled(false);
+        try {
+          localStorage.removeItem("kaelixo_pwa_installed");
+        } catch {}
       };
 
       // 4. Listen for successful install completion

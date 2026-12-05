@@ -40,6 +40,7 @@ import {
 } from "@/types";
 import { PresenceMap } from "@/utils/realtime";
 import { canRemoveMember } from "@/utils/permissions";
+import { InstallPwaButton } from "@/components/layout/install-pwa-button";
 
 export type MobileTabType = "home" | "dms" | "activity" | "search" | "more";
 
@@ -231,6 +232,7 @@ export function MobileSlackView({
               >
                 <Clock className="w-5 h-5" />
               </button>
+              <InstallPwaButton />
             </>
           )}
 

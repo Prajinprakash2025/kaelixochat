@@ -3444,6 +3444,7 @@ export default function KaelixoApp() {
 
         {/* Right Tools */}
         <div className="flex items-center space-x-2">
+          <InstallPwaButton />
           <NotificationCenter
             notifications={notifications}
             unreadCount={unreadNotificationCount}
