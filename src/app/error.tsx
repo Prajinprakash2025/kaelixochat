@@ -10,22 +10,35 @@ export default function Error({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
-  const [showDetails, setShowDetails] = useState(false);
+  const [showDetails, setShowDetails] = useState(true);
 
   useEffect(() => {
-    console.error("Kaelixo Application Error Boundary caught:", error);
+    console.error("MayaChat Application Error Boundary caught:", error);
   }, [error]);
 
-  const handleHardReset = () => {
+  const handleHardReset = async () => {
     try {
       localStorage.clear();
       sessionStorage.clear();
+      if (typeof document !== "undefined" && document.cookie) {
+        document.cookie.split(";").forEach((c) => {
+          const name = c.split("=")[0]?.trim();
+          if (name) {
+            document.cookie = `${name}=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/`;
+          }
+        });
+      }
+      if (typeof caches !== "undefined") {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+      if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.unregister()));
+      }
     } catch {}
     if (typeof window !== "undefined") {
-      window.location.replace("/");
-      setTimeout(() => {
-        window.location.reload();
-      }, 50);
+      window.location.replace(`/?reset=${Date.now()}`);
     }
   };
 
@@ -71,6 +84,8 @@ export default function Error({
               try {
                 localStorage.removeItem("kaelixo_user");
                 localStorage.removeItem("kaelixo_active_dm_recipient");
+                localStorage.removeItem("kaelixo_active_channel_id");
+                localStorage.removeItem("kaelixo_mobile_view_mode");
               } catch {}
               reset();
             }}
