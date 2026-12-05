@@ -89,8 +89,8 @@ const DEFAULT_ORGS: Organization[] = [
   {
     id: "11111111-1111-1111-1111-111111111111",
     name: "MayaChat HQ",
-    slug: "kaelixo-hq",
-    invite_code: "KAELIXO-938c7e",
+    slug: "mayachat-hq",
+    invite_code: "MAYACHAT-938c7e",
     plan: "pro",
   },
 ];
@@ -3138,7 +3138,7 @@ export default function KaelixoApp() {
 
   // Create Company (Workspace)
   const handleCreateCompany = async (company: { name: string; slug: string }) => {
-    const inviteCode = `KAELIXO-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+    const inviteCode = `MAYACHAT-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
     const newOrg: Organization = {
       id: `org-${Date.now()}`,
       name: company.name,

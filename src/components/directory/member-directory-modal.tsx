@@ -127,7 +127,7 @@ export function MemberDirectoryModal({
 
   const handleCopyInviteLink = () => {
     const origin = typeof window !== "undefined" ? window.location.origin : "";
-    const inviteUrl = `${origin}?invite=${activeOrg.invite_code || "kaelixo-prod"}`;
+    const inviteUrl = `${origin}?invite=${activeOrg.invite_code || "mayachat-prod"}`;
     navigator.clipboard.writeText(inviteUrl);
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 2000);
@@ -756,7 +756,7 @@ export function MemberDirectoryModal({
                   readOnly
                   value={
                     typeof window !== "undefined"
-                      ? `${window.location.origin}?invite=${activeOrg.invite_code || "kaelixo-prod"}`
+                      ? `${window.location.origin}?invite=${activeOrg.invite_code || "mayachat-prod"}`
                       : ""
                   }
                   className="flex-1 px-3 py-2 bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-xl text-xs font-mono text-neutral-700 dark:text-neutral-300 select-all"
@@ -781,7 +781,7 @@ export function MemberDirectoryModal({
 
               <div className="pt-2">
                 <p className="text-[11px] text-neutral-400">
-                  Invite Code: <span className="font-mono font-bold">{activeOrg.invite_code || "kaelixo-prod"}</span>
+                  Invite Code: <span className="font-mono font-bold">{activeOrg.invite_code || "mayachat-prod"}</span>
                 </p>
               </div>
             </div>
