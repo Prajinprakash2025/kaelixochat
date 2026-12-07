@@ -1728,6 +1728,7 @@ export function MusicChannelView({
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [searchResults, setSearchResults] = useState<MusicTrack[]>([]);
   const [isSearching, setIsSearching] = useState<boolean>(false);
+  const [activeSearchTitle, setActiveSearchTitle] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Artist View State (Search & Filters)
@@ -1955,6 +1956,61 @@ export function MusicChannelView({
       controller.abort();
     };
   }, [searchQuery]);
+
+  const handleSearchSubmit = async (overrideQuery?: string) => {
+    const q = (overrideQuery !== undefined ? overrideQuery : searchQuery).trim();
+    if (!q) return;
+
+    setUserTaste(recordTasteSignal(currentUser?.id || "guest", { query: q, weight: 2 }));
+    setIsSearching(true);
+    setSearchResults([]);
+    setActiveSearchTitle(q);
+    setHasMore(false);
+
+    try {
+      const res = await fetch(`/api/music/search?q=${encodeURIComponent(q)}`);
+      const data = await res.json();
+      const apiTracks: MusicTrack[] = Array.isArray(data?.tracks)
+        ? data.tracks.filter((t: MusicTrack) => isMusicSongTrack(t.title, t.artist, t.duration || 0))
+        : [];
+
+      const tokens = q.toLowerCase().split(/\s+/).filter(Boolean);
+      const localMatches = [...catalogTracks, ...INITIAL_TRENDING_TRACKS].filter((t) => {
+        const hay = `${t.title} ${t.artist}`.toLowerCase();
+        return tokens.some((tok) => hay.includes(tok));
+      });
+
+      const seen = new Set(apiTracks.map((t) => t.id));
+      const merged = [...apiTracks];
+      for (const lm of localMatches) {
+        if (!seen.has(lm.id)) {
+          seen.add(lm.id);
+          merged.push(lm);
+        }
+      }
+
+      setCatalogTracks(merged);
+      if (merged.length > 0) {
+        showToast(`Found ${merged.length} songs for "${q}"`);
+      } else {
+        showToast(`No songs found for "${q}"`);
+      }
+    } catch (err) {
+      console.warn("Full search error:", err);
+      showToast("Search failed. Please try again.");
+    } finally {
+      setIsSearching(false);
+    }
+  };
+
+  const handleClearSearch = () => {
+    setSearchQuery("");
+    setSearchResults([]);
+    setActiveSearchTitle(null);
+    setPage(1);
+    setHasMore(true);
+    fetchCategoryTracks(activeCategory, 1, false);
+  };
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -2277,12 +2333,64 @@ export function MusicChannelView({
   };
 
   // Play Genre Radio
-  const handlePlayGenre = (genre: (typeof FEATURED_GENRES)[0]) => {
+  const handlePlayGenre = async (genre: (typeof FEATURED_GENRES)[0]) => {
     unlockMobileAudio();
     showToast(`Starting ${genre.name} Radio...`);
-    setActiveCategory(genre.id);
-    fetchCategoryTracks(genre.id, 1, false);
+    setActiveSearchTitle(null);
+
+    const genreCategoryMap: Record<string, string> = {
+      "malayalam-viral": "malayalam",
+      "tamil-hits": "tamil",
+      "bollywood-melodies": "hindi",
+      "global-pop": "english",
+      "lofi-chill": "lofi",
+      "gym-bass": "gym",
+      "90s-nostalgia": "nostalgia",
+      "k-pop-fever": "korean",
+    };
+
+    const mappedCategory = genreCategoryMap[genre.id];
     setActiveTab("home");
+
+    if (mappedCategory) {
+      setActiveCategory(mappedCategory);
+      setPage(1);
+      setHasMore(true);
+      try {
+        const res = await fetch(
+          `/api/music/search?category=${encodeURIComponent(mappedCategory)}&page=1&seed=${Date.now()}`
+        );
+        const data = await res.json();
+        if (Array.isArray(data?.tracks) && data.tracks.length > 0) {
+          const validated = data.tracks.filter((t: MusicTrack) =>
+            isMusicSongTrack(t.title, t.artist, t.duration || 0, false)
+          );
+          if (validated.length > 0) {
+            setCatalogTracks(validated);
+            playTrack(validated[0], 0, validated);
+          }
+        }
+      } catch {}
+    } else {
+      setIsLoading(true);
+      setActiveSearchTitle(genre.name);
+      setHasMore(false);
+      try {
+        const res = await fetch(`/api/music/search?q=${encodeURIComponent(genre.query)}`);
+        const data = await res.json();
+        if (Array.isArray(data?.tracks) && data.tracks.length > 0) {
+          const validated = data.tracks.filter((t: MusicTrack) =>
+            isMusicSongTrack(t.title, t.artist, t.duration || 0, false)
+          );
+          if (validated.length > 0) {
+            setCatalogTracks(validated);
+            playTrack(validated[0], 0, validated);
+          }
+        }
+      } catch {} finally {
+        setIsLoading(false);
+      }
+    }
   };
 
   // ================= DEDICATED TAB VIEW RENDERERS =================
@@ -3885,7 +3993,13 @@ export function MusicChannelView({
         <div className="px-4 sm:px-6 py-3 space-y-6">
           {/* ================= SECTION 0: 🔍 TOP PROMINENT SEARCH BAR & TRENDING TAGS ================= */}
           <div className="space-y-2.5">
-            <div className="relative">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleSearchSubmit();
+              }}
+              className="relative flex items-center"
+            >
               <Search
                 className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
                 style={{ color: searchQuery ? themeAccent : undefined }}
@@ -3893,29 +4007,45 @@ export function MusicChannelView({
               <input
                 type="text"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search any song, artist, album or paste YouTube URL (e.g. Aavesham, Anirudh, Taylor Swift)..."
-                className="w-full pl-10 pr-24 py-2.5 sm:py-3 bg-white dark:bg-neutral-900/90 border border-neutral-300 dark:border-neutral-800 rounded-2xl text-xs sm:text-sm text-neutral-900 dark:text-white placeholder:text-neutral-400 dark:placeholder:text-neutral-500 focus:outline-none focus:ring-2 shadow-xs transition"
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  if (!e.target.value.trim() && activeSearchTitle) {
+                    handleClearSearch();
+                  }
+                }}
+                placeholder="Search any song, artist, album and press Enter..."
+                className="w-full pl-10 pr-32 py-2.5 sm:py-3 bg-white dark:bg-neutral-900/90 border border-neutral-300 dark:border-neutral-800 rounded-2xl text-xs sm:text-sm text-neutral-900 dark:text-white placeholder:text-neutral-400 dark:placeholder:text-neutral-500 focus:outline-none focus:ring-2 shadow-xs transition"
                 style={{
                   borderColor: searchQuery ? themeAccent : undefined,
                 }}
               />
-              <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center space-x-1.5">
-                {isSearching && (
-                  <Loader2 className="w-4 h-4 animate-spin" style={{ color: themeAccent }} />
-                )}
+              <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center space-x-1.5">
                 {searchQuery && (
                   <button
                     type="button"
-                    onClick={() => setSearchQuery("")}
-                    className="p-1 rounded-full text-neutral-400 hover:text-neutral-700 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer"
+                    onClick={handleClearSearch}
+                    className="p-1.5 rounded-full text-neutral-400 hover:text-neutral-700 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer"
                     title="Clear search"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
                 )}
+                <button
+                  type="submit"
+                  disabled={!searchQuery.trim() || isSearching}
+                  style={{ backgroundColor: themeAccent, color: themeTextColor }}
+                  className="px-3 py-1.5 rounded-xl text-xs font-bold flex items-center space-x-1.5 shadow-xs hover:brightness-110 disabled:opacity-50 transition cursor-pointer"
+                  title="Search songs (Enter)"
+                >
+                  {isSearching ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Search className="w-3.5 h-3.5" />
+                  )}
+                  <span>Search</span>
+                </button>
               </div>
-            </div>
+            </form>
 
             {/* Quick trending chips */}
             <div className="flex items-center space-x-1.5 overflow-x-auto pb-1 scrollbar-none text-xs">
@@ -3927,7 +4057,10 @@ export function MusicChannelView({
                 <button
                   key={tag}
                   type="button"
-                  onClick={() => setSearchQuery(tag)}
+                  onClick={() => {
+                    setSearchQuery(tag);
+                    handleSearchSubmit(tag);
+                  }}
                   className="px-2.5 py-1 rounded-full bg-white dark:bg-neutral-900 hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 hover:text-neutral-900 dark:text-neutral-300 dark:hover:text-white border border-neutral-200 dark:border-neutral-800 transition text-[11px] flex-shrink-0 cursor-pointer shadow-2xs"
                 >
                   #{tag}
@@ -4742,7 +4875,10 @@ export function MusicChannelView({
                   <button
                     key={cat.id}
                     type="button"
-                    onClick={() => setActiveCategory(cat.id)}
+                    onClick={() => {
+                      setActiveSearchTitle(null);
+                      setActiveCategory(cat.id);
+                    }}
                     style={
                       isActive
                         ? {
@@ -4770,13 +4906,29 @@ export function MusicChannelView({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-extrabold text-neutral-800 dark:text-neutral-300 uppercase tracking-wider flex items-center space-x-1.5">
                   <span className="w-2 h-2 rounded-full animate-pulse" style={{ backgroundColor: themeAccent }} />
-                  <span>{allCategories.find((c) => c.id === activeCategory)?.name || activeCategory}</span>
-                  {activeCategory === "for-you" && (
-                    <span className="text-[11px] font-semibold normal-case text-emerald-600 dark:text-emerald-400">
-                      ({getTopTasteForUser(userTaste).label})
-                    </span>
+                  {activeSearchTitle ? (
+                    <>
+                      <span>Search Results: &quot;{activeSearchTitle}&quot;</span>
+                      <span className="text-neutral-500 font-normal">({catalogTracks.length} songs)</span>
+                      <button
+                        type="button"
+                        onClick={handleClearSearch}
+                        className="ml-2 px-2 py-0.5 rounded-lg bg-neutral-200 dark:bg-neutral-800 text-[10px] font-bold text-neutral-700 dark:text-neutral-200 hover:brightness-95 normal-case cursor-pointer"
+                      >
+                        ✕ Back to Feed
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <span>{allCategories.find((c) => c.id === activeCategory)?.name || activeCategory}</span>
+                      {activeCategory === "for-you" && (
+                        <span className="text-[11px] font-semibold normal-case text-emerald-600 dark:text-emerald-400">
+                          ({getTopTasteForUser(userTaste).label})
+                        </span>
+                      )}
+                      <span className="text-neutral-500 font-normal">• Endless Stream (Page {page})</span>
+                    </>
                   )}
-                  <span className="text-neutral-500 font-normal">• Endless Stream (Page {page})</span>
                 </span>
                 <span
                   className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full border"
