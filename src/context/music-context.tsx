@@ -229,6 +229,7 @@ export function MusicProvider({ children, currentUser }: MusicProviderProps) {
   const queueRef = useRef<MusicTrack[]>([]);
   queueRef.current = queue;
   const isAutoplayingRef = useRef<boolean>(false);
+  const lastYtTimeRef = useRef<{ time: number; at: number } | null>(null);
   const recentlyPlayedRef = useRef<string[]>([]);
 
   useEffect(() => {
@@ -605,7 +606,11 @@ export function MusicProvider({ children, currentUser }: MusicProviderProps) {
 
         if (data?.event === "infoDelivery" && data.info) {
           if (data.info.currentTime !== undefined) {
-            setCurrentTime(Math.floor(data.info.currentTime));
+            const exactTime = Number(data.info.currentTime);
+            if (!Number.isNaN(exactTime)) {
+              lastYtTimeRef.current = { time: exactTime, at: Date.now() };
+              setCurrentTime(exactTime);
+            }
           }
           if (data.info.duration !== undefined && data.info.duration > 0) {
             setDuration(Math.floor(data.info.duration));
@@ -680,21 +685,38 @@ export function MusicProvider({ children, currentUser }: MusicProviderProps) {
     }
   };
 
-  // Active playback second-by-second ticker
-  // Ensures scrubber slider and time counters (0:01, 0:02...) advance smoothly in real time!
+  // Active playback sub-second ticker locked to YouTube infoDelivery
   useEffect(() => {
     let interval: NodeJS.Timeout | null = null;
     if (isPlaying) {
       interval = setInterval(() => {
-        setCurrentTime((prev) => {
-          const next = prev + 1;
-          if (duration > 0 && next >= duration) {
+        const yt = lastYtTimeRef.current;
+        if (yt && Date.now() - yt.at < 1500) {
+          const smoothTime = yt.time + (Date.now() - yt.at) / 1000;
+          setCurrentTime(smoothTime);
+          if (duration > 0 && smoothTime >= duration) {
             handlePlayNext();
-            return 0;
           }
-          return next;
-        });
-      }, 1000);
+        } else {
+          // Ensure YouTube player is subscribed to infoDelivery
+          if (iframeRef.current?.contentWindow) {
+            try {
+              iframeRef.current.contentWindow.postMessage(
+                JSON.stringify({ event: "listening" }),
+                "*"
+              );
+            } catch {}
+          }
+          setCurrentTime((prev) => {
+            const next = prev + 0.25;
+            if (duration > 0 && next >= duration) {
+              handlePlayNext();
+              return 0;
+            }
+            return next;
+          });
+        }
+      }, 250);
     }
     return () => {
       if (interval) clearInterval(interval);

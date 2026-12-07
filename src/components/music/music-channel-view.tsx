@@ -1734,6 +1734,7 @@ export function MusicChannelView({
   const [plainLyrics, setPlainLyrics] = useState<string>("");
   const [isLyricsLoading, setIsLyricsLoading] = useState<boolean>(false);
   const [isFullLyricsOpen, setIsFullLyricsOpen] = useState<boolean>(false);
+  const [lyricsOffset, setLyricsOffset] = useState<number>(0);
   const activeLyricRef = useRef<HTMLButtonElement | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -3570,6 +3571,7 @@ export function MusicChannelView({
     setIsLyricsLoading(true);
     setLyricsLines([]);
     setPlainLyrics("");
+    setLyricsOffset(0);
     fetch(
       `/api/music/lyrics?title=${encodeURIComponent(activeDisplayTrack.title)}&artist=${encodeURIComponent(
         activeDisplayTrack.artist || ""
@@ -3594,16 +3596,17 @@ export function MusicChannelView({
 
   const activeLyricIndex = useMemo(() => {
     if (!lyricsLines.length) return -1;
+    const adjustedTime = currentTime + lyricsOffset;
     let idx = -1;
     for (let i = 0; i < lyricsLines.length; i++) {
-      if (currentTime >= lyricsLines[i].time - 0.3) {
+      if (adjustedTime >= lyricsLines[i].time - 0.15) {
         idx = i;
       } else {
         break;
       }
     }
     return idx;
-  }, [lyricsLines, currentTime]);
+  }, [lyricsLines, currentTime, lyricsOffset]);
 
   useEffect(() => {
     if (isFullLyricsOpen && activeLyricRef.current) {
@@ -5474,6 +5477,29 @@ export function MusicChannelView({
               </div>
 
               <div className="flex items-center space-x-2">
+                {lyricsLines.length > 0 && (
+                  <div className="flex items-center space-x-1 bg-white/10 rounded-full px-2 py-1 text-[10px] font-bold text-white/90">
+                    <button
+                      type="button"
+                      onClick={() => setLyricsOffset((prev) => Number((prev - 0.5).toFixed(1)))}
+                      className="px-1.5 py-0.5 rounded hover:bg-white/20 cursor-pointer"
+                      title="Delay lyrics (-0.5s)"
+                    >
+                      -
+                    </button>
+                    <span className="min-w-[44px] text-center font-mono">
+                      {lyricsOffset >= 0 ? `+${lyricsOffset.toFixed(1)}s` : `${lyricsOffset.toFixed(1)}s`}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setLyricsOffset((prev) => Number((prev + 0.5).toFixed(1)))}
+                      className="px-1.5 py-0.5 rounded hover:bg-white/20 cursor-pointer"
+                      title="Advance lyrics (+0.5s)"
+                    >
+                      +
+                    </button>
+                  </div>
+                )}
                 <button
                   type="button"
                   onClick={() => handlePlaySong(activeDisplayTrack)}
