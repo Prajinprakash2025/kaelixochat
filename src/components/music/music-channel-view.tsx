@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import {
   Search,
   Play,
@@ -47,6 +47,7 @@ import {
   Camera,
   Image as ImageIcon,
   Mic,
+  AlignLeft,
 } from "lucide-react";
 import { MusicTrack, WorkspaceMember, Message, Channel } from "@/types";
 import { SyncedMusicPlayer } from "./synced-music-player";
@@ -1729,6 +1730,11 @@ export function MusicChannelView({
   const [searchResults, setSearchResults] = useState<MusicTrack[]>([]);
   const [isSearching, setIsSearching] = useState<boolean>(false);
   const [activeSearchTitle, setActiveSearchTitle] = useState<string | null>(null);
+  const [lyricsLines, setLyricsLines] = useState<{ time: number; text: string }[]>([]);
+  const [plainLyrics, setPlainLyrics] = useState<string>("");
+  const [isLyricsLoading, setIsLyricsLoading] = useState<boolean>(false);
+  const [isFullLyricsOpen, setIsFullLyricsOpen] = useState<boolean>(false);
+  const activeLyricRef = useRef<HTMLButtonElement | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Artist View State (Search & Filters)
@@ -3552,6 +3558,58 @@ export function MusicChannelView({
 
   // Display track
   const activeDisplayTrack = currentTrack || trendingTracks[0] || INITIAL_TRENDING_TRACKS[0];
+
+  // Fetch synced / plain lyrics whenever activeDisplayTrack changes
+  useEffect(() => {
+    if (!activeDisplayTrack?.title) {
+      setLyricsLines([]);
+      setPlainLyrics("");
+      return;
+    }
+    let cancelled = false;
+    setIsLyricsLoading(true);
+    setLyricsLines([]);
+    setPlainLyrics("");
+    fetch(
+      `/api/music/lyrics?title=${encodeURIComponent(activeDisplayTrack.title)}&artist=${encodeURIComponent(
+        activeDisplayTrack.artist || ""
+      )}`
+    )
+      .then((res) => res.json())
+      .then((data) => {
+        if (cancelled) return;
+        if (data?.success) {
+          setLyricsLines(Array.isArray(data.lines) ? data.lines : []);
+          setPlainLyrics(typeof data.plainLyrics === "string" ? data.plainLyrics : "");
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setIsLyricsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeDisplayTrack?.id]);
+
+  const activeLyricIndex = useMemo(() => {
+    if (!lyricsLines.length) return -1;
+    let idx = -1;
+    for (let i = 0; i < lyricsLines.length; i++) {
+      if (currentTime >= lyricsLines[i].time - 0.3) {
+        idx = i;
+      } else {
+        break;
+      }
+    }
+    return idx;
+  }, [lyricsLines, currentTime]);
+
+  useEffect(() => {
+    if (isFullLyricsOpen && activeLyricRef.current) {
+      activeLyricRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [activeLyricIndex, isFullLyricsOpen]);
   const isDisplayLiked = activeDisplayTrack ? !!likedMap[activeDisplayTrack.id] : false;
   const effectiveDuration = duration || activeDisplayTrack?.duration || 220;
   const progressPercent = Math.min(100, Math.max(0, (currentTime / effectiveDuration) * 100));
@@ -4316,7 +4374,61 @@ export function MusicChannelView({
                   >
                     <Share2 className="w-4 h-4" />
                   </button>
+
+                  {/* Lyrics button */}
+                  <button
+                    type="button"
+                    onClick={() => setIsFullLyricsOpen(true)}
+                    style={
+                      lyricsLines.length > 0 || plainLyrics
+                        ? { color: themeAccent, borderColor: `${themeAccent}50`, backgroundColor: `${themeAccent}18` }
+                        : undefined
+                    }
+                    className="p-2 text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer border border-transparent"
+                    title="View Full Lyrics"
+                  >
+                    <AlignLeft className="w-4 h-4" />
+                  </button>
                 </div>
+
+                {/* Live Synced Lyrics Strip (Spotify-style alongside song) */}
+                <button
+                  type="button"
+                  onClick={() => setIsFullLyricsOpen(true)}
+                  className="w-full text-left mt-1 px-3 py-2 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/60 hover:bg-neutral-200/70 dark:hover:bg-neutral-800 border border-neutral-200/80 dark:border-neutral-700/60 transition cursor-pointer group"
+                >
+                  <div className="flex items-center justify-between mb-0.5">
+                    <span className="text-[10px] font-bold uppercase tracking-wider flex items-center space-x-1" style={{ color: themeAccent }}>
+                      <AlignLeft className="w-3 h-3" />
+                      <span>{lyricsLines.length > 0 ? "Live Synced Lyrics" : "Lyrics"}</span>
+                    </span>
+                    <span className="text-[10px] font-semibold text-neutral-500 dark:text-neutral-400 group-hover:underline">
+                      Full Lyrics →
+                    </span>
+                  </div>
+                  {isLyricsLoading ? (
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400 truncate">Loading lyrics...</p>
+                  ) : lyricsLines.length > 0 ? (
+                    <div className="space-y-0.5">
+                      <p className="text-xs sm:text-sm font-bold text-neutral-900 dark:text-white truncate">
+                        {activeLyricIndex >= 0 ? lyricsLines[activeLyricIndex].text : lyricsLines[0].text}
+                      </p>
+                      {(activeLyricIndex >= 0 ? lyricsLines[activeLyricIndex + 1] : lyricsLines[1]) && (
+                        <p className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">
+                          {(activeLyricIndex >= 0 ? lyricsLines[activeLyricIndex + 1] : lyricsLines[1]).text}
+                        </p>
+                      )}
+                    </div>
+                  ) : plainLyrics ? (
+                    <p className="text-xs text-neutral-700 dark:text-neutral-300 truncate">
+                      {plainLyrics.split(/\r?\n/).find((l) => l.trim()) || "Tap to view full lyrics"}
+                    </p>
+                  ) : (
+                    <p className="text-xs text-neutral-400 dark:text-neutral-500 truncate">
+                      No synced lyrics available for this track
+                    </p>
+                  )}
+                </button>
               </div>
             </div>
 
@@ -5328,6 +5440,106 @@ export function MusicChannelView({
         themeAccent={themeAccent}
         themeTextColor={themeTextColor}
       />
+
+      {/* Full-Screen Spotify-Style Synced Lyrics Modal */}
+      {isFullLyricsOpen && activeDisplayTrack && (
+        <div
+          onClick={() => setIsFullLyricsOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-xl p-3 sm:p-6 animate-in fade-in duration-150"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-2xl h-[85vh] bg-neutral-900 border border-neutral-800 rounded-3xl shadow-2xl overflow-hidden flex flex-col relative"
+          >
+            {/* Blurred Album Art Background */}
+            <div
+              className="absolute inset-0 bg-cover bg-center opacity-20 blur-2xl scale-110 pointer-events-none"
+              style={{ backgroundImage: `url(${activeDisplayTrack.thumbnail})` }}
+            />
+            <div className="relative z-10 flex items-center justify-between p-4 sm:p-5 border-b border-white/10 bg-black/30 backdrop-blur-md">
+              <div className="flex items-center space-x-3 min-w-0">
+                <img
+                  src={activeDisplayTrack.thumbnail}
+                  alt={activeDisplayTrack.title}
+                  className="w-11 h-11 rounded-xl object-cover shadow-md flex-shrink-0"
+                />
+                <div className="min-w-0">
+                  <h3 className="text-sm sm:text-base font-extrabold text-white truncate">
+                    {cleanSongTitle(activeDisplayTrack.title)}
+                  </h3>
+                  <p className="text-xs text-neutral-300 truncate">
+                    {cleanArtistName(activeDisplayTrack.artist)}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center space-x-2">
+                <button
+                  type="button"
+                  onClick={() => handlePlaySong(activeDisplayTrack)}
+                  style={{ backgroundColor: themeAccent, color: themeTextColor }}
+                  className="w-9 h-9 rounded-full flex items-center justify-center shadow-md hover:brightness-110 transition cursor-pointer"
+                  title={isPlaying ? "Pause" : "Play"}
+                >
+                  {isPlaying ? <Pause className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current ml-0.5" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsFullLyricsOpen(false)}
+                  className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-white transition cursor-pointer"
+                  title="Close Lyrics"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Scrollable Lyrics Body */}
+            <div className="relative z-10 flex-1 overflow-y-auto p-6 sm:p-8 space-y-4 scrollbar-thin">
+              {isLyricsLoading ? (
+                <div className="h-full flex flex-col items-center justify-center space-y-3 text-neutral-300">
+                  <Loader2 className="w-8 h-8 animate-spin" style={{ color: themeAccent }} />
+                  <p className="text-sm font-medium">Loading lyrics...</p>
+                </div>
+              ) : lyricsLines.length > 0 ? (
+                <div className="space-y-3 pb-16">
+                  {lyricsLines.map((line, idx) => {
+                    const isActive = idx === activeLyricIndex;
+                    const isPast = idx < activeLyricIndex;
+                    return (
+                      <button
+                        key={`${line.time}-${idx}`}
+                        ref={isActive ? activeLyricRef : undefined}
+                        type="button"
+                        onClick={() => seekTo(line.time)}
+                        className={`block w-full text-left transition-all duration-300 cursor-pointer rounded-xl px-3 py-1.5 ${
+                          isActive
+                            ? "text-2xl sm:text-3xl font-black text-white scale-[1.01] bg-white/10"
+                            : isPast
+                            ? "text-lg sm:text-xl font-bold text-white/40 hover:text-white/80"
+                            : "text-lg sm:text-xl font-bold text-white/65 hover:text-white"
+                        }`}
+                      >
+                        {line.text}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : plainLyrics ? (
+                <pre className="whitespace-pre-wrap font-sans text-base sm:text-lg font-semibold text-white/90 leading-relaxed pb-12">
+                  {plainLyrics}
+                </pre>
+              ) : (
+                <div className="h-full flex flex-col items-center justify-center text-center space-y-2 text-neutral-400">
+                  <AlignLeft className="w-10 h-10 opacity-40" />
+                  <p className="text-sm font-semibold text-neutral-200">No lyrics available for this song</p>
+                  <p className="text-xs text-neutral-400">Try playing another track to view live synced lyrics.</p>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
