@@ -109,7 +109,114 @@ export function MusicProvider({ children, currentUser }: MusicProviderProps) {
     setIsPlaying(false);
     isPlayingRef.current = false;
     postYtCommand("pauseVideo");
+    try {
+      keepAliveAudioRef.current?.pause();
+    } catch {}
   };
+
+  // Sync silent keep-alive <audio> + OS Notification Bar (MediaSession API) for Laptop & Phone
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const audioEl = keepAliveAudioRef.current;
+
+    if (currentTrack && hasJoinedJam && isPlaying) {
+      if (audioEl) {
+        audioEl.volume = 0.01;
+        audioEl.play().catch(() => {});
+      }
+    } else if (audioEl && !audioEl.paused) {
+      audioEl.pause();
+    }
+
+    if ("mediaSession" in navigator) {
+      if (currentTrack && hasJoinedJam) {
+        try {
+          navigator.mediaSession.metadata = new MediaMetadata({
+            title: currentTrack.title || "MayaChat Music",
+            artist: currentTrack.artist || "MayaChat Live Jam",
+            album: "MayaChat Music",
+            artwork: [
+              {
+                src: currentTrack.thumbnail || "/icon.svg",
+                sizes: "512x512",
+                type: "image/jpeg",
+              },
+            ],
+          });
+          navigator.mediaSession.playbackState = isPlaying ? "playing" : "paused";
+        } catch {}
+      } else {
+        try {
+          navigator.mediaSession.playbackState = "none";
+        } catch {}
+      }
+    }
+  }, [currentTrack, hasJoinedJam, isPlaying]);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !("mediaSession" in navigator)) return;
+    try {
+      navigator.mediaSession.setActionHandler("play", () => {
+        if (!hasJoinedJamRef.current) {
+          mediaActionsRef.current.join();
+        } else {
+          setIsPlaying(true);
+          isPlayingRef.current = true;
+          postYtCommand("playVideo");
+          keepAliveAudioRef.current?.play().catch(() => {});
+        }
+      });
+      navigator.mediaSession.setActionHandler("pause", () => {
+        setIsPlaying(false);
+        isPlayingRef.current = false;
+        postYtCommand("pauseVideo");
+        keepAliveAudioRef.current?.pause();
+      });
+      navigator.mediaSession.setActionHandler("nexttrack", () => {
+        mediaActionsRef.current.next();
+      });
+      navigator.mediaSession.setActionHandler("previoustrack", () => {
+        mediaActionsRef.current.prev();
+      });
+      navigator.mediaSession.setActionHandler("seekto", (details) => {
+        if (typeof details.seekTime === "number") {
+          mediaActionsRef.current.seek(details.seekTime);
+        }
+      });
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !("mediaSession" in navigator)) return;
+    if (currentTrack && hasJoinedJam && duration > 0 && typeof navigator.mediaSession.setPositionState === "function") {
+      try {
+        navigator.mediaSession.setPositionState({
+          duration,
+          playbackRate: 1,
+          position: Math.min(currentTime, duration),
+        });
+      } catch {}
+    }
+  }, [currentTime, duration, currentTrack, hasJoinedJam]);
+
+  // Keep background playback active when screen locks or tab moves to background
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const handleVisibilityChange = () => {
+      if (document.hidden && isPlayingRef.current && hasJoinedJamRef.current) {
+        try {
+          keepAliveAudioRef.current?.play().catch(() => {});
+          setTimeout(() => {
+            if (isPlayingRef.current && hasJoinedJamRef.current) {
+              postYtCommand("playVideo");
+            }
+          }, 250);
+        } catch {}
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
+  }, []);
 
   const currentTrackRef = useRef<MusicTrack | null>(null);
   currentTrackRef.current = currentTrack;
@@ -163,6 +270,18 @@ export function MusicProvider({ children, currentUser }: MusicProviderProps) {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const progressIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const hasUserInteractedRef = useRef<boolean>(false);
+  const keepAliveAudioRef = useRef<HTMLAudioElement | null>(null);
+  const mediaActionsRef = useRef<{
+    next: () => void;
+    prev: () => void;
+    seek: (sec: number) => void;
+    join: () => void;
+  }>({
+    next: () => {},
+    prev: () => {},
+    seek: () => {},
+    join: () => {},
+  });
 
   // Unlock mobile hardware Web Audio context (resumes suspended mobile audio pipeline)
   const unlockHardwareAudio = () => {
@@ -177,6 +296,10 @@ export function MusicProvider({ children, currentUser }: MusicProviderProps) {
           if (ctx.state === "suspended") {
             ctx.resume();
           }
+        }
+        if (keepAliveAudioRef.current && keepAliveAudioRef.current.paused) {
+          keepAliveAudioRef.current.volume = 0.01;
+          keepAliveAudioRef.current.play().catch(() => {});
         }
       }
     } catch {}
@@ -869,6 +992,13 @@ export function MusicProvider({ children, currentUser }: MusicProviderProps) {
     seekTo(0);
   };
 
+  mediaActionsRef.current = {
+    next: handlePlayNext,
+    prev: playPrevious,
+    seek: seekTo,
+    join: joinJam,
+  };
+
   // Floating Reactions
   const triggerReactionAnimation = (emoji: string, userName: string) => {
     const rx: MusicReaction = {
@@ -951,6 +1081,16 @@ export function MusicProvider({ children, currentUser }: MusicProviderProps) {
         leaveJam,
       }}
     >
+      {/* Silent top-level audio element to hold OS MediaSession & Notification Bar controls */}
+      <audio
+        ref={keepAliveAudioRef}
+        loop
+        playsInline
+        preload="auto"
+        src="data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA"
+        className="hidden"
+      />
+
       {/* 
         =======================================================================
         GLOBAL AUDIO ENGINE (Singleton IFrame)
