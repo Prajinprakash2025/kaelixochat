@@ -468,6 +468,7 @@ export default function KaelixoApp() {
 
   // Presence Tracker Initialization (Feature 20)
   useEffect(() => {
+    if (!isAuthenticated || !currentUser?.id) return;
     const channel = initPresenceTracker(currentUser, (newMap) => {
       setPresenceMap(newMap);
     });
@@ -476,7 +477,7 @@ export default function KaelixoApp() {
         channel.unsubscribe();
       } catch {}
     };
-  }, [currentUser]);
+  }, [currentUser, isAuthenticated]);
 
   // Persist teamMembers and notifications to localStorage
   useEffect(() => {
@@ -499,8 +500,8 @@ export default function KaelixoApp() {
         return {
           ...m,
           ...currentUser,
-          status: currentUser?.status || "online",
-          online: currentUser?.status !== "offline",
+          status: isAuthenticated ? currentUser?.status || "online" : "offline",
+          online: isAuthenticated && currentUser?.status !== "offline",
         };
       }
       const presence = presenceMap[m.id];
@@ -514,7 +515,8 @@ export default function KaelixoApp() {
       }
       return {
         ...m,
-        online: m.status === "online",
+        status: "offline",
+        online: false,
       };
     }).filter(Boolean);
   }, [teamMembers, currentUser, presenceMap]);
