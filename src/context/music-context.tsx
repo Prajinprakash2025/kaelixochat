@@ -86,6 +86,7 @@ export function MusicProvider({ children, currentUser }: MusicProviderProps) {
   hasJoinedJamRef.current = hasJoinedJam;
 
   const joinJam = () => {
+    lastPlayCommandAtRef.current = Date.now();
     setHasJoinedJam(true);
     hasJoinedJamRef.current = true;
     setIsPlaying(true);
@@ -109,24 +110,11 @@ export function MusicProvider({ children, currentUser }: MusicProviderProps) {
     setIsPlaying(false);
     isPlayingRef.current = false;
     postYtCommand("pauseVideo");
-    try {
-      keepAliveAudioRef.current?.pause();
-    } catch {}
   };
 
-  // Sync silent keep-alive <audio> + OS Notification Bar (MediaSession API) for Laptop & Phone
+  // Sync OS Notification Bar (MediaSession API) for Laptop & Phone
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const audioEl = keepAliveAudioRef.current;
-
-    if (currentTrack && hasJoinedJam && isPlaying) {
-      if (audioEl) {
-        audioEl.volume = 0.01;
-        audioEl.play().catch(() => {});
-      }
-    } else if (audioEl && !audioEl.paused) {
-      audioEl.pause();
-    }
 
     if ("mediaSession" in navigator) {
       if (currentTrack && hasJoinedJam) {
@@ -157,20 +145,19 @@ export function MusicProvider({ children, currentUser }: MusicProviderProps) {
     if (typeof window === "undefined" || !("mediaSession" in navigator)) return;
     try {
       navigator.mediaSession.setActionHandler("play", () => {
+        lastPlayCommandAtRef.current = Date.now();
         if (!hasJoinedJamRef.current) {
           mediaActionsRef.current.join();
         } else {
           setIsPlaying(true);
           isPlayingRef.current = true;
           postYtCommand("playVideo");
-          keepAliveAudioRef.current?.play().catch(() => {});
         }
       });
       navigator.mediaSession.setActionHandler("pause", () => {
         setIsPlaying(false);
         isPlayingRef.current = false;
         postYtCommand("pauseVideo");
-        keepAliveAudioRef.current?.pause();
       });
       navigator.mediaSession.setActionHandler("nexttrack", () => {
         mediaActionsRef.current.next();
@@ -230,6 +217,7 @@ export function MusicProvider({ children, currentUser }: MusicProviderProps) {
   queueRef.current = queue;
   const isAutoplayingRef = useRef<boolean>(false);
   const lastYtTimeRef = useRef<{ time: number; at: number } | null>(null);
+  const lastPlayCommandAtRef = useRef<number>(0);
   const recentlyPlayedRef = useRef<string[]>([]);
 
   useEffect(() => {
@@ -457,8 +445,8 @@ export function MusicProvider({ children, currentUser }: MusicProviderProps) {
           const drift = Math.abs(localPos - expectedPos);
           setSyncDriftSeconds(drift);
 
-          // Align playing state if DJ paused/resumed
-          if (djPlaying !== isPlayingRef.current) {
+          // Align playing state if DJ paused/resumed (skip if current user is the active DJ)
+          if (djPlaying !== isPlayingRef.current && activeDjRef.current?.id !== currentUser.id) {
             setIsPlaying(djPlaying);
             if (djPlaying) {
               postYtCommand("playVideo");
@@ -639,7 +627,11 @@ export function MusicProvider({ children, currentUser }: MusicProviderProps) {
             if (data.info.playerState === 1) {
               setIsPlaying(true);
             } else if (data.info.playerState === 2) {
-              setIsPlaying(false);
+              if (Date.now() - lastPlayCommandAtRef.current < 2500 && isPlayingRef.current) {
+                postYtCommand("playVideo");
+              } else {
+                setIsPlaying(false);
+              }
             } else if (data.info.playerState === 0) {
               handlePlayNext();
             }
@@ -745,6 +737,7 @@ export function MusicProvider({ children, currentUser }: MusicProviderProps) {
   const playTrack = (track: MusicTrack, position: number = 0, newPlaylist?: MusicTrack[]) => {
     hasUserInteractedRef.current = true;
     lastYtTimeRef.current = null;
+    lastPlayCommandAtRef.current = Date.now();
     unlockHardwareAudio();
     setHasJoinedJam(true);
     hasJoinedJamRef.current = true;
@@ -1122,16 +1115,6 @@ export function MusicProvider({ children, currentUser }: MusicProviderProps) {
         leaveJam,
       }}
     >
-      {/* Silent top-level audio element to hold OS MediaSession & Notification Bar controls */}
-      <audio
-        ref={keepAliveAudioRef}
-        loop
-        playsInline
-        preload="auto"
-        src="data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA"
-        className="hidden"
-      />
-
       {/* 
         =======================================================================
         GLOBAL AUDIO ENGINE (Singleton IFrame)
