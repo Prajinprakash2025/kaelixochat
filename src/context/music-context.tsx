@@ -591,6 +591,15 @@ export function MusicProvider({ children, currentUser }: MusicProviderProps) {
       try {
         const data = typeof e.data === "string" ? JSON.parse(e.data) : e.data;
 
+        if (data?.event === "onReady") {
+          if (isPlayingRef.current && hasJoinedJamRef.current) {
+            postYtCommand("unMute");
+            postYtCommand("setVolume", [volume > 0 ? volume : 100]);
+            postYtCommand("playVideo");
+          }
+          return;
+        }
+
         // Catch YouTube errors (150/101: embedding disabled, 100: not found/deleted)
         if (data?.event === "onError" || (data?.info && data.info.errorCode !== undefined)) {
           const errCode = data?.data || data?.info?.errorCode;
@@ -617,6 +626,10 @@ export function MusicProvider({ children, currentUser }: MusicProviderProps) {
           }
           if (data.info.muted !== undefined) {
             setIsMuted(Boolean(data.info.muted));
+            if (data.info.muted === true && isPlayingRef.current && hasJoinedJamRef.current) {
+              postYtCommand("unMute");
+              postYtCommand("setVolume", [volume > 0 ? volume : 100]);
+            }
           }
           if (data.info.volume !== undefined && data.info.volume > 0) {
             setVolume(data.info.volume);
@@ -670,7 +683,8 @@ export function MusicProvider({ children, currentUser }: MusicProviderProps) {
   // Tell iframe we are listening to events whenever iframe loads
   const onIframeLoad = () => {
     if (!hasJoinedJamRef.current) return;
-    if (iframeRef.current?.contentWindow) {
+    const syncPlayer = () => {
+      if (!iframeRef.current?.contentWindow || !hasJoinedJamRef.current) return;
       try {
         iframeRef.current.contentWindow.postMessage(
           JSON.stringify({ event: "listening" }),
@@ -678,11 +692,15 @@ export function MusicProvider({ children, currentUser }: MusicProviderProps) {
         );
         postYtCommand("unMute");
         postYtCommand("setVolume", [volume > 0 ? volume : 100]);
-        if (isPlaying) {
+        if (isPlayingRef.current) {
           postYtCommand("playVideo");
         }
       } catch {}
-    }
+    };
+    syncPlayer();
+    setTimeout(syncPlayer, 450);
+    setTimeout(syncPlayer, 1100);
+    setTimeout(syncPlayer, 1900);
   };
 
   // Active playback sub-second ticker locked to YouTube infoDelivery
@@ -726,6 +744,7 @@ export function MusicProvider({ children, currentUser }: MusicProviderProps) {
   // Play Specific Track
   const playTrack = (track: MusicTrack, position: number = 0, newPlaylist?: MusicTrack[]) => {
     hasUserInteractedRef.current = true;
+    lastYtTimeRef.current = null;
     unlockHardwareAudio();
     setHasJoinedJam(true);
     hasJoinedJamRef.current = true;
@@ -1126,7 +1145,7 @@ export function MusicProvider({ children, currentUser }: MusicProviderProps) {
         className={`fixed z-0 pointer-events-none transition-all duration-300 ${
           showVideo
             ? "bottom-20 right-4 w-72 sm:w-96 aspect-video bg-black rounded-xl shadow-2xl border border-neutral-700 pointer-events-auto overflow-hidden z-50"
-            : "fixed -bottom-10 -right-10 w-2 h-2 opacity-100 overflow-hidden pointer-events-none z-[-1]"
+            : "fixed bottom-0 right-0 w-[200px] h-[112px] opacity-[0.01] overflow-hidden pointer-events-none z-[-1]"
         }`}
       >
         {currentTrack && hasJoinedJam && (
