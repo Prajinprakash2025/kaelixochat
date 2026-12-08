@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { MusicTrack } from "@/types";
-import { isMusicSongTrack } from "@/utils/music-recommendations";
+import { isMusicSongTrack, deduplicateTracksByTitle } from "@/utils/music-recommendations";
 
 export interface CategoryData {
   id: string;
@@ -787,11 +787,12 @@ export async function GET(request: Request) {
       }
     }
 
+    const deduped = deduplicateTracksByTitle(combinedTracks);
     return NextResponse.json({
       success: true,
       query: q,
-      tracks: combinedTracks.slice(0, 20),
-      hasMore: combinedTracks.length >= 10,
+      tracks: deduped.slice(0, 20),
+      hasMore: deduped.length >= 10,
     });
   }
 

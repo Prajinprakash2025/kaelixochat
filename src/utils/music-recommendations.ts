@@ -746,3 +746,29 @@ export function getTopTasteForUser(taste: UserMusicTaste): {
     label,
   };
 }
+
+
+export function deduplicateTracksByTitle(tracks: MusicTrack[]): MusicTrack[] {
+  const seenTitles = new Set<string>();
+  const seenIds = new Set<string>();
+  const result: MusicTrack[] = [];
+
+  for (const t of tracks) {
+    if (!t || !t.id || seenIds.has(t.id)) continue;
+    const normTitle = cleanRawTitle(t.title || "")
+      .toLowerCase()
+      .replace(/\|.*$/, "")
+      .replace(/\b(lyrical|video|audio|full|official|song|songs|4k|hd|remix|status)\b/g, "")
+      .replace(/[^a-z0-9\u0D00-\u0D7F]/g, "")
+      .trim();
+
+    const key = normTitle.length >= 4 ? normTitle : t.id;
+    if (seenTitles.has(key)) continue;
+
+    seenTitles.add(key);
+    seenIds.add(t.id);
+    result.push(t);
+  }
+
+  return result;
+}

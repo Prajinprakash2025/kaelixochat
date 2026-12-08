@@ -58,6 +58,7 @@ import { useMusic } from "@/context/music-context";
 import { usePreferences } from "@/context/preferences-context";
 import {
   isMusicSongTrack,
+  deduplicateTracksByTitle,
   loadUserTaste,
   recordTasteSignal,
   getTopTasteForUser,
@@ -1998,9 +1999,10 @@ export function MusicChannelView({
         }
       }
 
-      setCatalogTracks(merged);
-      if (merged.length > 0) {
-        showToast(`Found ${merged.length} songs for "${q}"`);
+      const deduped = deduplicateTracksByTitle(merged);
+      setCatalogTracks(deduped);
+      if (deduped.length > 0) {
+        showToast(`Found ${deduped.length} songs for "${q}"`);
       } else {
         showToast(`No songs found for "${q}"`);
       }
