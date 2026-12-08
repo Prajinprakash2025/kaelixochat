@@ -1971,14 +1971,7 @@ export function MusicChannelView({
     setHasMore(false);
 
     try {
-      const tasteInfo = getTopTasteForUser(loadUserTaste(currentUser?.id || "guest"));
-      const hasLangInQuery = /(malayalam|tamil|hindi|english|kpop|korean|punjabi|telugu|lofi)/i.test(q);
-      const personalizedQuery =
-        !hasLangInQuery && tasteInfo.topLanguage && tasteInfo.topLanguage !== "general"
-          ? `${q} ${tasteInfo.topLanguage}`
-          : q;
-
-      const res = await fetch(`/api/music/search?q=${encodeURIComponent(personalizedQuery)}`);
+      const res = await fetch(`/api/music/search?q=${encodeURIComponent(q)}`);
       const data = await res.json();
       const apiTracks: MusicTrack[] = Array.isArray(data?.tracks)
         ? data.tracks.filter((t: MusicTrack) => isMusicSongTrack(t.title, t.artist, t.duration || 0))

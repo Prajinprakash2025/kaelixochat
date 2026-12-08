@@ -763,9 +763,9 @@ export async function GET(request: Request) {
     const qHasLongMixIntent = /\b(\d+\s*hours?|\d+\s*hrs?|2\s*hours?|3\s*hours?|non[\s-]*stop|jukebox)\b/i.test(q);
     const ytTracks = await searchYouTube(q, 20, qHasLongMixIntent);
 
-    // Augment with matching curated catalog tracks if YouTube returned fewer than 8 songs
+    // Augment with matching curated catalog tracks ONLY if YouTube returned 0 songs
     const combinedTracks = [...ytTracks];
-    if (combinedTracks.length < 8) {
+    if (combinedTracks.length === 0) {
       const tokens = q
         .toLowerCase()
         .replace(/[^a-z0-9\s]/g, " ")
