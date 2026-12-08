@@ -1840,12 +1840,7 @@ export function MusicChannelView({
         const tasteInfo = getTopTasteForUser(loadUserTaste(currentUser?.id || "guest"));
         let apiUrl = `/api/music/search?category=${encodeURIComponent(cat)}&page=${pageNum}&seed=${Date.now()}`;
         if (cat === "for-you") {
-          if (pageNum === 1 && tasteInfo.topArtist) {
-            const q = `${tasteInfo.topArtist} ${tasteInfo.topLanguage || ""} songs`.trim();
-            apiUrl = `/api/music/search?q=${encodeURIComponent(q)}`;
-          } else {
-            apiUrl = `/api/music/search?category=${encodeURIComponent(tasteInfo.category)}&page=${pageNum}&seed=${Date.now()}`;
-          }
+          apiUrl = `/api/music/search?category=${encodeURIComponent(tasteInfo.category)}&page=${pageNum}&seed=${Date.now()}`;
         }
 
         const res = await fetch(apiUrl);
@@ -1975,7 +1970,14 @@ export function MusicChannelView({
     setHasMore(false);
 
     try {
-      const res = await fetch(`/api/music/search?q=${encodeURIComponent(q)}`);
+      const tasteInfo = getTopTasteForUser(loadUserTaste(currentUser?.id || "guest"));
+      const hasLangInQuery = /(malayalam|tamil|hindi|english|kpop|korean|punjabi|telugu|lofi)/i.test(q);
+      const personalizedQuery =
+        !hasLangInQuery && tasteInfo.topLanguage && tasteInfo.topLanguage !== "general"
+          ? `${q} ${tasteInfo.topLanguage}`
+          : q;
+
+      const res = await fetch(`/api/music/search?q=${encodeURIComponent(personalizedQuery)}`);
       const data = await res.json();
       const apiTracks: MusicTrack[] = Array.isArray(data?.tracks)
         ? data.tracks.filter((t: MusicTrack) => isMusicSongTrack(t.title, t.artist, t.duration || 0))

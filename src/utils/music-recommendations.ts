@@ -668,7 +668,9 @@ export function recordTasteSignal(
     if (
       primaryArtist &&
       primaryArtist.length >= 2 &&
-      !/^(youtube|spotify|various|music|vevo|sony|t-series|think music)/i.test(primaryArtist)
+      !/^(youtube|spotify|various|music|vevo|sony|t-series|think music|aditya music|hi-fi|saregama|lahari|manorama|muzic247|satyam|speed audio|zeemusic|yrf)/i.test(
+        primaryArtist
+      )
     ) {
       next.artists[primaryArtist] = (next.artists[primaryArtist] || 0) + weight;
     }
