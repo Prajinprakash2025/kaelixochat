@@ -824,26 +824,56 @@ export async function GET(request: Request) {
 
   const icon = isKnownCatalog ? CATEGORY_CATALOG[category].icon : "🎵";
 
+  const diversifyCategoryTracks = (tracks: MusicTrack[], maxPerArtist = 2): MusicTrack[] => {
+    const deduped = deduplicateTracksByTitle(tracks);
+    const artistCount = new Map<string, number>();
+    const movieCount = new Map<string, number>();
+    const result: MusicTrack[] = [];
+
+    for (const t of deduped) {
+      const artistKey = (t.artist || "unknown")
+        .toLowerCase()
+        .replace(/- topic$/i, "")
+        .trim();
+      const movieMatch = t.title.match(/(?:\||from|movie|film)\s*([a-z0-9\s]{3,25})/i);
+      const movieKey = movieMatch ? movieMatch[1].toLowerCase().replace(/[^a-z0-9]/g, "") : "";
+      const titleFirstWord = (t.title || "").toLowerCase().replace(/[^a-z0-9\s]/g, "").trim().split(/\s+/)[0] || "";
+
+      const aCnt = artistCount.get(artistKey) || 0;
+      const mCnt = movieKey ? (movieCount.get(movieKey) || 0) : 0;
+
+      if (aCnt >= maxPerArtist) continue;
+      if (movieKey && mCnt >= 2) continue;
+
+      artistCount.set(artistKey, aCnt + 1);
+      if (movieKey) movieCount.set(movieKey, mCnt + 1);
+      else if (titleFirstWord.length >= 4 && /vaazha|vazha/i.test(t.title)) {
+        const vCnt = movieCount.get("vaazha") || 0;
+        if (vCnt >= 2) continue;
+        movieCount.set("vaazha", vCnt + 1);
+      }
+      result.push(t);
+    }
+    return result;
+  };
+
   if (page === 1) {
-    // Pick a randomized query from queryList so EVERY reload brings fresh, varied songs like YouTube/Spotify!
-    const randomQueryIdx = Math.floor(Math.random() * queryList.length);
-    const chosenQuery = queryList[randomQueryIdx];
-    const dynamicHits = await searchYouTube(chosenQuery, 16, isLongMixCategory);
+    // Pick 2 different randomized queries from queryList so EVERY reload brings varied movies & artists!
+    const shuffledQueries = shuffleArray(queryList);
+    const q1 = shuffledQueries[0];
+    const q2 = shuffledQueries[1] || shuffledQueries[0];
+    const [hits1, hits2] = await Promise.all([
+      searchYouTube(q1, 10, isLongMixCategory),
+      q2 !== q1 ? searchYouTube(q2, 10, isLongMixCategory) : Promise.resolve([]),
+    ]);
+    const dynamicHits = diversifyCategoryTracks([...hits1, ...hits2], 2);
 
     let tracksToReturn: MusicTrack[] = [];
 
     if (isKnownCatalog) {
-      // Pick a shuffled sample of 3 curated songs + merge with dynamic hits
-      const curatedShuffled = shuffleArray(CATEGORY_CATALOG[category].tracks).slice(0, 3);
-      const seen = new Set(curatedShuffled.map((t) => t.id));
-      tracksToReturn = [...curatedShuffled];
-
-      for (const t of dynamicHits) {
-        if (!seen.has(t.id)) {
-          seen.add(t.id);
-          tracksToReturn.push(t);
-        }
-      }
+      // Pick a shuffled sample of 4 curated songs + merge with diversified dynamic hits
+      const curatedShuffled = shuffleArray(CATEGORY_CATALOG[category].tracks).slice(0, 4);
+      tracksToReturn = diversifyCategoryTracks([...curatedShuffled, ...dynamicHits], 2);
       // Shuffle combined batch so order is fresh on every reload
       tracksToReturn = shuffleArray(tracksToReturn);
     } else {
@@ -864,7 +894,10 @@ export async function GET(request: Request) {
   // Page 2+: Query subsequent rotated queries so endless scroll never runs out
   const queryIndex = (page - 1) % queryList.length;
   const deeperQuery = `${queryList[queryIndex]} part ${page}`;
-  const deeperHits = await searchYouTube(deeperQuery, 15, isLongMixCategory);
+  const deeperHits = diversifyCategoryTracks(
+    await searchYouTube(deeperQuery, 15, isLongMixCategory),
+    2
+  );
 
   return NextResponse.json({
     success: true,
