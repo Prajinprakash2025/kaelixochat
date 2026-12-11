@@ -421,7 +421,7 @@ const CATEGORY_CATALOG: Record<string, { name: string; icon: string; tracks: Mus
     icon: "📻",
     tracks: [
       {
-        id: "malayalam-2h-jukebox",
+        id: "epAFDEJImrU",
         title: "Malayalam Evergreen Non-Stop Super Hits | 2 Hours Jukebox",
         artist: "KJ Yesudas, Chithra, Sushin Shyam",
         duration: 7200,
@@ -431,7 +431,7 @@ const CATEGORY_CATALOG: Record<string, { name: string; icon: string; tracks: Mus
         source: "youtube",
       },
       {
-        id: "tamil-2h-jukebox",
+        id: "1F3hm6MfR1k",
         title: "Tamil Golden Melody & Fast Beats | 2 Hours Non-Stop Hits",
         artist: "Anirudh, AR Rahman, Yuvan",
         duration: 7560,
@@ -441,7 +441,7 @@ const CATEGORY_CATALOG: Record<string, { name: string; icon: string; tracks: Mus
         source: "youtube",
       },
       {
-        id: "bollywood-2h-romantic",
+        id: "BddP6PYo2gs",
         title: "Bollywood Romantic & Soulful Hits | 2.5 Hours Non-Stop Jukebox",
         artist: "Arijit Singh, Shreya Ghoshal, Atif Aslam",
         duration: 9000,
@@ -451,7 +451,7 @@ const CATEGORY_CATALOG: Record<string, { name: string; icon: string; tracks: Mus
         source: "youtube",
       },
       {
-        id: "lofi-2h-study",
+        id: "4xDzrJKXOOY",
         title: "Lo-Fi Deep Focus & Chill Beats | 2 Hours Continuous Study Session",
         artist: "Lofi Girl Studio",
         duration: 7200,
