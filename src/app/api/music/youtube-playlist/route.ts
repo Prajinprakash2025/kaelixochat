@@ -22,7 +22,16 @@ export async function POST(request: Request) {
       );
     }
 
-    const res = await fetch(`https://www.youtube.com/playlist?list=${encodeURIComponent(listId)}&hl=en`, {
+    const videoParamMatch = rawUrl.match(/[?&]v=([a-zA-Z0-9_-]{11})/i);
+    const rdVideoId = listId.startsWith("RD") && listId.length >= 13 ? listId.slice(2, 13) : null;
+    const targetVideoId = videoParamMatch?.[1] || rdVideoId;
+
+    const targetUrl =
+      listId.startsWith("RD") && targetVideoId
+        ? `https://www.youtube.com/watch?v=${encodeURIComponent(targetVideoId)}&list=${encodeURIComponent(listId)}&hl=en`
+        : `https://www.youtube.com/playlist?list=${encodeURIComponent(listId)}&hl=en`;
+
+    const res = await fetch(targetUrl, {
       headers: {
         "User-Agent":
           "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
@@ -55,6 +64,7 @@ export async function POST(request: Request) {
     const playlistName: string =
       data?.metadata?.playlistMetadataRenderer?.title ||
       data?.header?.playlistHeaderRenderer?.title?.simpleText ||
+      data?.contents?.twoColumnWatchNextResults?.playlist?.playlist?.title ||
       "YouTube Playlist";
 
     const tracks: MusicTrack[] = [];
@@ -62,6 +72,32 @@ export async function POST(request: Request) {
 
     const walk = (obj: any) => {
       if (!obj || typeof obj !== "object" || tracks.length >= 40) return;
+
+      if (obj.playlistPanelVideoRenderer?.videoId) {
+        const v = obj.playlistPanelVideoRenderer;
+        const videoId = String(v.videoId);
+        if (/^[a-zA-Z0-9_-]{11}$/.test(videoId) && !seenIds.has(videoId)) {
+          seenIds.add(videoId);
+          const title = v.title?.simpleText || v.title?.runs?.[0]?.text || "YouTube Audio";
+          const artist = v.shortBylineText?.runs?.[0]?.text || "YouTube";
+          const thumbs = v.thumbnail?.thumbnails;
+          const thumb =
+            (Array.isArray(thumbs) && thumbs[thumbs.length - 1]?.url) ||
+            `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+
+          tracks.push({
+            id: videoId,
+            title,
+            artist,
+            duration: 210,
+            durationFormatted: v.lengthText?.simpleText || "3:30",
+            thumbnail: thumb,
+            url: `https://www.youtube.com/watch?v=${videoId}`,
+            source: "youtube",
+          });
+        }
+        return;
+      }
 
       if (obj.lockupViewModel?.contentId) {
         const videoId = String(obj.lockupViewModel.contentId);
