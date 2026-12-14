@@ -822,7 +822,15 @@ export default function KaelixoApp() {
       }
     }
 
-    // 5. Delete from Supabase `user_presence` table
+    // 5. Revoke staff login credentials & delete from Supabase `staff_accounts` + `user_presence`
+    try {
+      await supabase.rpc("admin_remove_staff_account", {
+        p_admin_id: currentUser.id,
+        p_target_user_id: memberId,
+      });
+    } catch (err) {
+      console.warn("admin_remove_staff_account note:", err);
+    }
     try {
       if (targetName) {
         await supabase
@@ -1287,6 +1295,19 @@ export default function KaelixoApp() {
               if (savedRaw) {
                 const parsedSaved = JSON.parse(savedRaw);
                 if (parsedSaved?.id) activeLocalUser = parsedSaved;
+              }
+            } catch {}
+
+            // Security check: if user was removed from staff_accounts by Admin, force logout immediately
+            try {
+              if (activeLocalUser?.id) {
+                const { data: isActive } = await supabase.rpc("check_staff_active", {
+                  p_user_id: activeLocalUser.id,
+                });
+                if (isActive === false) {
+                  await handleLogout();
+                  return;
+                }
               }
             } catch {}
 

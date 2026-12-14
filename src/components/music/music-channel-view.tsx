@@ -3513,6 +3513,63 @@ export function MusicChannelView({
         return;
       }
 
+      // 1b. YouTube Playlist Import (youtube.com/playlist?list=... or watch?v=...&list=...)
+      if (/[?&]list=([a-zA-Z0-9_-]+)/i.test(url)) {
+        const res = await fetch("/api/music/youtube-playlist", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success || !Array.isArray(data.tracks) || data.tracks.length === 0) {
+          showToast(data?.error || "Could not import YouTube playlist. Make sure it is Public or Unlisted.");
+          return;
+        }
+
+        const importedTracks: MusicTrack[] = data.tracks;
+        const playlistName: string = data.playlistName || "YouTube Playlist";
+        const newId = `pl-yt-${Date.now()}`;
+
+        const newPl: Playlist = {
+          id: newId,
+          name: playlistName,
+          description: `Imported from YouTube (${importedTracks.length} tracks)`,
+          songCount: importedTracks.length,
+          icon: "📺",
+          thumbnail: data.coverUrl || importedTracks[0]?.thumbnail,
+          gradient: "from-rose-500 to-red-600",
+          isCustom: true,
+        };
+
+        const updatedPlaylists = [...playlists, newPl];
+        setPlaylists(updatedPlaylists);
+
+        setPlaylistTracksMap((prev) => {
+          const nextMap = { ...prev, [newId]: importedTracks };
+          try {
+            localStorage.setItem("kaelixo_playlist_tracks_map", JSON.stringify(nextMap));
+          } catch {}
+          return nextMap;
+        });
+
+        try {
+          const customOnly = updatedPlaylists.filter((p) => p.isCustom);
+          localStorage.setItem("kaelixo_custom_playlists", JSON.stringify(customOnly));
+        } catch {}
+
+        setSelectedPlaylistId(newId);
+        setActiveTab("playlists");
+        handlePlaySong(importedTracks[0]);
+        for (const extraTrack of importedTracks.slice(1, 10)) {
+          addToQueue(extraTrack);
+        }
+
+        setIsImportModalOpen(false);
+        setImportUrl("");
+        showToast(`✨ Imported "${playlistName}" (${importedTracks.length} songs) from YouTube!`);
+        return;
+      }
+
       // 2. YouTube Video / Keyword Import
       let query = url;
       const match = url.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})/);
