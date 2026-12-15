@@ -218,7 +218,12 @@ export function MusicProvider({ children, currentUser }: MusicProviderProps) {
   const isAutoplayingRef = useRef<boolean>(false);
   const lastYtTimeRef = useRef<{ time: number; at: number } | null>(null);
   const lastPlayCommandAtRef = useRef<number>(0);
+  const lastTickerRetryAtRef = useRef<number>(0);
+  const hasRealDurationRef = useRef<boolean>(false);
   const recentlyPlayedRef = useRef<string[]>([]);
+  const hiddenTrackIdsRef = useRef<string[]>([]);
+  hiddenTrackIdsRef.current = hiddenTrackIds;
+  const handlePlayNextRef = useRef<() => void>(() => {});
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -610,6 +615,7 @@ export function MusicProvider({ children, currentUser }: MusicProviderProps) {
             }
           }
           if (data.info.duration !== undefined && data.info.duration > 0) {
+            hasRealDurationRef.current = true;
             setDuration(Math.floor(data.info.duration));
           }
           if (data.info.muted !== undefined) {
@@ -633,7 +639,7 @@ export function MusicProvider({ children, currentUser }: MusicProviderProps) {
                 setIsPlaying(false);
               }
             } else if (data.info.playerState === 0) {
-              handlePlayNext();
+              handlePlayNextRef.current();
             } else if ((data.info.playerState === -1 || data.info.playerState === 5) && isPlayingRef.current && hasJoinedJamRef.current) {
               postYtCommand("unMute");
               postYtCommand("setVolume", [volume > 0 ? volume : 100]);
@@ -700,21 +706,22 @@ export function MusicProvider({ children, currentUser }: MusicProviderProps) {
   };
 
   // Active playback sub-second ticker strictly locked to YouTube infoDelivery
-  // Never fakes timer progress if YouTube fails to play/embed; auto-skips dead tracks after 7s
+  // Never fakes timer progress or cuts off songs early on fallback durations
   useEffect(() => {
     let interval: NodeJS.Timeout | null = null;
     if (isPlaying && hasJoinedJam) {
       interval = setInterval(() => {
         const yt = lastYtTimeRef.current;
-        if (yt && Date.now() - yt.at < 2000) {
+        if (yt && Date.now() - yt.at < 2500) {
           const smoothTime = yt.time + (Date.now() - yt.at) / 1000;
           setCurrentTime(smoothTime);
-          if (duration > 0 && smoothTime >= duration) {
-            handlePlayNext();
+          if (hasRealDurationRef.current && duration > 0 && smoothTime >= duration + 0.5) {
+            handlePlayNextRef.current();
           }
         } else {
-          // Ensure YouTube player is subscribed to infoDelivery and unmuted
-          if (iframeRef.current?.contentWindow) {
+          // Throttle YouTube player keep-alive commands to avoid spamming/stuttering buffering
+          if (iframeRef.current?.contentWindow && Date.now() - lastTickerRetryAtRef.current > 2500) {
+            lastTickerRetryAtRef.current = Date.now();
             try {
               iframeRef.current.contentWindow.postMessage(
                 JSON.stringify({ event: "listening" }),
@@ -725,16 +732,15 @@ export function MusicProvider({ children, currentUser }: MusicProviderProps) {
               postYtCommand("playVideo");
             } catch {}
           }
-          // If YouTube hasn't reported any real playback for > 7s after play started, auto-skip dead/blocked video
+          // Only auto-skip if YouTube has NEVER reported any playback (yt === null) for > 12s after play started
           if (
             currentTrackRef.current &&
             !isAutoplayingRef.current &&
+            !yt &&
             lastPlayCommandAtRef.current > 0 &&
-            Date.now() - lastPlayCommandAtRef.current > 7000 &&
-            (!yt || Date.now() - yt.at > 7000)
+            Date.now() - lastPlayCommandAtRef.current > 12000
           ) {
             lastPlayCommandAtRef.current = Date.now();
-            hideTrack(currentTrackRef.current.id);
             try {
               window.dispatchEvent(
                 new CustomEvent("kaelixo:music-toast", {
@@ -742,7 +748,7 @@ export function MusicProvider({ children, currentUser }: MusicProviderProps) {
                 })
               );
             } catch {}
-            handlePlayNext();
+            handlePlayNextRef.current();
           }
         }
       }, 250);
@@ -756,7 +762,9 @@ export function MusicProvider({ children, currentUser }: MusicProviderProps) {
   const playTrack = (track: MusicTrack, position: number = 0, newPlaylist?: MusicTrack[]) => {
     hasUserInteractedRef.current = true;
     lastYtTimeRef.current = null;
+    hasRealDurationRef.current = false;
     lastPlayCommandAtRef.current = Date.now();
+    lastTickerRetryAtRef.current = Date.now();
     unlockHardwareAudio();
     setHasJoinedJam(true);
     hasJoinedJamRef.current = true;
@@ -887,21 +895,35 @@ export function MusicProvider({ children, currentUser }: MusicProviderProps) {
 
   // Next / Previous
   const handlePlayNext = () => {
+    const activeTrack = currentTrackRef.current;
+    const activeNormTitle = activeTrack ? cleanRawTitle(activeTrack.title).toLowerCase().trim() : "";
+    const hiddenSet = new Set(hiddenTrackIdsRef.current);
+
     // 1. If user has items in custom queue, prioritize queue
-    if (queue.length > 0) {
-      const next = queue[0];
+    const currentQueue = queueRef.current;
+    if (currentQueue.length > 0) {
+      const next = currentQueue[0];
       setQueue((prev) => prev.slice(1));
       playTrack(next, 0);
       return;
     }
 
-    // 2. Otherwise play next song in the active category / playlist / search pool
+    // 2. Otherwise play next distinct song in the active category / playlist / search pool
     const activeList = playlistRef.current;
-    if (activeList.length > 1 && currentTrack) {
-      const currentIndex = activeList.findIndex((t) => t.id === currentTrack.id);
-      if (currentIndex !== -1 && currentIndex < activeList.length - 1) {
-        playTrack(activeList[currentIndex + 1], 0);
-        return;
+    if (activeList.length > 1 && activeTrack) {
+      const currentIndex = activeList.findIndex((t) => t.id === activeTrack.id);
+      const startIndex = currentIndex !== -1 ? currentIndex + 1 : 0;
+      for (let i = startIndex; i < activeList.length; i++) {
+        const candidate = activeList[i];
+        const candidateNorm = cleanRawTitle(candidate.title).toLowerCase().trim();
+        if (
+          candidate.id !== activeTrack.id &&
+          !hiddenSet.has(candidate.id) &&
+          (!activeNormTitle || candidateNorm !== activeNormTitle)
+        ) {
+          playTrack(candidate, 0);
+          return;
+        }
       }
     }
 
@@ -912,27 +934,28 @@ export function MusicProvider({ children, currentUser }: MusicProviderProps) {
       if (isAutoplayingRef.current) return;
       isAutoplayingRef.current = true;
 
-      if (currentTrack) {
-        const recommendation = getSmartRelatedRecommendation(currentTrack);
+      if (activeTrack) {
+        const recommendation = getSmartRelatedRecommendation(activeTrack);
         const queryParam = encodeURIComponent(recommendation.query);
 
         const handleAutoplayResult = (candidateTracks: MusicTrack[]): boolean => {
-          const freshTracks = candidateTracks.filter(
-            (t) =>
+          const isDifferentTrack = (t: MusicTrack) => {
+            const norm = cleanRawTitle(t.title).toLowerCase().trim();
+            return (
               isMusicSongTrack(t.title, t.artist, t.duration || 0) &&
-              t.id !== currentTrack.id &&
-              !recentlyPlayedRef.current.includes(t.id) &&
-              !hiddenTrackIds.includes(t.id)
+              t.id !== activeTrack.id &&
+              (!activeNormTitle || norm !== activeNormTitle) &&
+              !hiddenSet.has(t.id)
+            );
+          };
+
+          const freshTracks = candidateTracks.filter(
+            (t) => isDifferentTrack(t) && !recentlyPlayedRef.current.includes(t.id)
           );
           const pool =
             freshTracks.length > 0
               ? freshTracks
-              : candidateTracks.filter(
-                  (t) =>
-                    isMusicSongTrack(t.title, t.artist, t.duration || 0) &&
-                    t.id !== currentTrack.id &&
-                    !hiddenTrackIds.includes(t.id)
-                );
+              : candidateTracks.filter(isDifferentTrack);
 
           if (pool.length > 0) {
             const nextTrack = pool[0];
@@ -967,8 +990,8 @@ export function MusicProvider({ children, currentUser }: MusicProviderProps) {
               .then((catData) => {
                 if (catData.success && Array.isArray(catData.tracks) && catData.tracks.length > 0) {
                   const played = handleAutoplayResult(catData.tracks);
-                  if (!played && currentTrack) seekTo(0);
-                } else if (currentTrack) {
+                  if (!played && activeTrack) seekTo(0);
+                } else if (activeTrack) {
                   seekTo(0);
                 }
               });
@@ -984,13 +1007,13 @@ export function MusicProvider({ children, currentUser }: MusicProviderProps) {
               .then((catData) => {
                 if (catData.success && Array.isArray(catData.tracks) && catData.tracks.length > 0) {
                   const played = handleAutoplayResult(catData.tracks);
-                  if (!played && currentTrack) seekTo(0);
-                } else if (currentTrack) {
+                  if (!played && activeTrack) seekTo(0);
+                } else if (activeTrack) {
                   seekTo(0);
                 }
               })
               .catch(() => {
-                if (currentTrack) seekTo(0);
+                if (activeTrack) seekTo(0);
               });
           })
           .finally(() => {
@@ -1016,10 +1039,11 @@ export function MusicProvider({ children, currentUser }: MusicProviderProps) {
       return;
     }
 
-    if (currentTrack) {
+    if (activeTrack) {
       seekTo(0);
     }
   };
+  handlePlayNextRef.current = handlePlayNext;
 
   const playPrevious = () => {
     // If current song has played for more than 3 seconds, restart it first
