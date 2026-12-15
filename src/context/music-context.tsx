@@ -634,6 +634,10 @@ export function MusicProvider({ children, currentUser }: MusicProviderProps) {
               }
             } else if (data.info.playerState === 0) {
               handlePlayNext();
+            } else if ((data.info.playerState === -1 || data.info.playerState === 5) && isPlayingRef.current && hasJoinedJamRef.current) {
+              postYtCommand("unMute");
+              postYtCommand("setVolume", [volume > 0 ? volume : 100]);
+              postYtCommand("playVideo");
             }
           }
         }
@@ -695,43 +699,58 @@ export function MusicProvider({ children, currentUser }: MusicProviderProps) {
     setTimeout(syncPlayer, 1900);
   };
 
-  // Active playback sub-second ticker locked to YouTube infoDelivery
+  // Active playback sub-second ticker strictly locked to YouTube infoDelivery
+  // Never fakes timer progress if YouTube fails to play/embed; auto-skips dead tracks after 7s
   useEffect(() => {
     let interval: NodeJS.Timeout | null = null;
-    if (isPlaying) {
+    if (isPlaying && hasJoinedJam) {
       interval = setInterval(() => {
         const yt = lastYtTimeRef.current;
-        if (yt && Date.now() - yt.at < 1500) {
+        if (yt && Date.now() - yt.at < 2000) {
           const smoothTime = yt.time + (Date.now() - yt.at) / 1000;
           setCurrentTime(smoothTime);
           if (duration > 0 && smoothTime >= duration) {
             handlePlayNext();
           }
         } else {
-          // Ensure YouTube player is subscribed to infoDelivery
+          // Ensure YouTube player is subscribed to infoDelivery and unmuted
           if (iframeRef.current?.contentWindow) {
             try {
               iframeRef.current.contentWindow.postMessage(
                 JSON.stringify({ event: "listening" }),
                 "*"
               );
+              postYtCommand("unMute");
+              postYtCommand("setVolume", [volume > 0 ? volume : 100]);
+              postYtCommand("playVideo");
             } catch {}
           }
-          setCurrentTime((prev) => {
-            const next = prev + 0.25;
-            if (duration > 0 && next >= duration) {
-              handlePlayNext();
-              return 0;
-            }
-            return next;
-          });
+          // If YouTube hasn't reported any real playback for > 7s after play started, auto-skip dead/blocked video
+          if (
+            currentTrackRef.current &&
+            !isAutoplayingRef.current &&
+            lastPlayCommandAtRef.current > 0 &&
+            Date.now() - lastPlayCommandAtRef.current > 7000 &&
+            (!yt || Date.now() - yt.at > 7000)
+          ) {
+            lastPlayCommandAtRef.current = Date.now();
+            hideTrack(currentTrackRef.current.id);
+            try {
+              window.dispatchEvent(
+                new CustomEvent("kaelixo:music-toast", {
+                  detail: "Track unavailable for playback — skipping to next song",
+                })
+              );
+            } catch {}
+            handlePlayNext();
+          }
         }
       }, 250);
     }
     return () => {
       if (interval) clearInterval(interval);
     };
-  }, [isPlaying, duration]);
+  }, [isPlaying, hasJoinedJam, duration]);
 
   // Play Specific Track
   const playTrack = (track: MusicTrack, position: number = 0, newPlaylist?: MusicTrack[]) => {
