@@ -48,6 +48,8 @@ import {
   Image as ImageIcon,
   Mic,
   AlignLeft,
+  SlidersHorizontal,
+  Users,
 } from "lucide-react";
 import { MusicTrack, WorkspaceMember, Message, Channel } from "@/types";
 import { SyncedMusicPlayer } from "./synced-music-player";
@@ -1673,6 +1675,10 @@ export function MusicChannelView({
     hiddenTrackIds,
     hideTrack,
     unlockMobileAudio,
+    hasJoinedJam,
+    joinJam,
+    leaveJam,
+    queue,
   } = useMusic();
 
   // Navigation & View Mode
@@ -4113,53 +4119,60 @@ export function MusicChannelView({
                 e.preventDefault();
                 handleSearchSubmit();
               }}
-              className="relative flex items-center"
+              className="flex items-center gap-2"
             >
-              <Search
-                className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-                style={{ color: searchQuery ? themeAccent : undefined }}
-              />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  if (!e.target.value.trim() && activeSearchTitle) {
-                    handleClearSearch();
-                  }
-                }}
-                placeholder="Search any song, artist, album and press Enter..."
-                className="w-full pl-10 pr-32 py-2.5 sm:py-3 bg-white dark:bg-neutral-900/90 border border-neutral-300 dark:border-neutral-800 rounded-2xl text-xs sm:text-sm text-neutral-900 dark:text-white placeholder:text-neutral-400 dark:placeholder:text-neutral-500 focus:outline-none focus:ring-2 shadow-xs transition"
-                style={{
-                  borderColor: searchQuery ? themeAccent : undefined,
-                }}
-              />
-              <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center space-x-1.5">
+              <div className="relative flex-1 flex items-center">
+                <Search
+                  className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-neutral-400"
+                  style={{ color: searchQuery ? themeAccent : undefined }}
+                />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    if (!e.target.value.trim() && activeSearchTitle) {
+                      handleClearSearch();
+                    }
+                  }}
+                  placeholder="Search any song, artist, album... [Enter]"
+                  className="w-full pl-10 pr-9 py-2.5 bg-white dark:bg-neutral-900/90 border border-neutral-200 dark:border-neutral-800 rounded-xl text-xs sm:text-sm text-neutral-900 dark:text-white placeholder:text-neutral-400 dark:placeholder:text-neutral-500 focus:outline-none focus:ring-2 shadow-2xs transition"
+                  style={{
+                    borderColor: searchQuery ? themeAccent : undefined,
+                  }}
+                />
                 {searchQuery && (
                   <button
                     type="button"
                     onClick={handleClearSearch}
-                    className="p-1.5 rounded-full text-neutral-400 hover:text-neutral-700 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-full text-neutral-400 hover:text-neutral-700 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer"
                     title="Clear search"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
                 )}
-                <button
-                  type="submit"
-                  disabled={!searchQuery.trim() || isSearching}
-                  style={{ backgroundColor: themeAccent, color: themeTextColor }}
-                  className="px-3 py-1.5 rounded-xl text-xs font-bold flex items-center space-x-1.5 shadow-xs hover:brightness-110 disabled:opacity-50 transition cursor-pointer"
-                  title="Search songs (Enter)"
-                >
-                  {isSearching ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <Search className="w-3.5 h-3.5" />
-                  )}
-                  <span>Search</span>
-                </button>
               </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab("genres")}
+                className="p-2.5 rounded-xl bg-white dark:bg-neutral-900/90 border border-neutral-200 dark:border-neutral-800 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition shadow-2xs cursor-pointer"
+                title="Browse Genres & Filters"
+              >
+                <SlidersHorizontal className="w-4 h-4" />
+              </button>
+              <button
+                type="submit"
+                disabled={!searchQuery.trim() || isSearching}
+                className="px-3.5 py-2.5 rounded-xl bg-white dark:bg-neutral-900/90 border border-neutral-200 dark:border-neutral-800 text-neutral-800 dark:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 text-xs font-bold flex items-center space-x-1.5 shadow-2xs disabled:opacity-50 transition cursor-pointer"
+                title="Search songs (Enter)"
+              >
+                {isSearching ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Search className="w-3.5 h-3.5" />
+                )}
+                <span>Search</span>
+              </button>
             </form>
 
             {/* Quick trending chips */}
@@ -4253,305 +4266,286 @@ export function MusicChannelView({
             )}
           </div>
 
-          {/* ================= HERO TWO-PANEL SECTION: NOW PLAYING & QUICK ACTIONS (Exact Screenshot) ================= */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            {/* LEFT CARD: NOW PLAYING CARD (Exact Screenshot) */}
-            <div className="lg:col-span-8 bg-white dark:bg-neutral-900/60 border border-neutral-200 dark:border-neutral-800/80 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-center gap-5 backdrop-blur-md shadow-xs dark:shadow-xl relative overflow-hidden">
-              {/* Square Album Cover with Floating Heart Button */}
-              <div
-                draggable={true}
-                onDragStart={(e) => {
-                  e.dataTransfer.setData("application/x-kaelixo-track", JSON.stringify(activeDisplayTrack));
-                  const shareUrl = activeDisplayTrack.url || `https://www.youtube.com/watch?v=${activeDisplayTrack.id}`;
-                  e.dataTransfer.setData("text/plain", `🎶 **${cleanSongTitle(activeDisplayTrack.title)}** - ${cleanArtistName(activeDisplayTrack.artist)}\n${shareUrl}`);
-                  e.dataTransfer.setData("text/uri-list", shareUrl);
-                  e.dataTransfer.effectAllowed = "copy";
-                  createCompactDragGhost(e, activeDisplayTrack);
-                }}
-                className="relative w-36 h-36 sm:w-44 sm:h-44 rounded-2xl overflow-hidden shadow-md dark:shadow-2xl bg-neutral-100 dark:bg-neutral-950 flex-shrink-0 group cursor-grab active:cursor-grabbing"
-                title={`${cleanSongTitle(activeDisplayTrack.title)} - ${cleanArtistName(activeDisplayTrack.artist)} (Drag to chat)`}
-              >
-                <img
-                  src={activeDisplayTrack.thumbnail}
-                  alt={activeDisplayTrack.title}
-                  className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/30 pointer-events-none" />
-
-                {/* Drag Hint on Hover */}
-                <div className="absolute bottom-2.5 left-2.5 opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none z-10">
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-black/80 backdrop-blur-md text-white/95 shadow-md border border-white/15 flex items-center space-x-1">
-                    <span>⋮⋮ Drag to chat</span>
-                  </span>
-                </div>
-
-                {/* Floating Heart Button */}
-                <button
-                  type="button"
-                  onClick={() => toggleLike(activeDisplayTrack)}
-                  className={`absolute top-2.5 right-2.5 w-8 h-8 rounded-full flex items-center justify-center transition shadow-lg cursor-pointer backdrop-blur-md ${
-                    isDisplayLiked
-                      ? "bg-rose-600 text-white scale-110"
-                      : "bg-black/60 hover:bg-black/80 text-white/90 hover:text-white"
-                  }`}
-                  title="Like Song"
-                >
-                  <Heart className={`w-4 h-4 ${isDisplayLiked ? "fill-white text-white" : ""}`} />
-                </button>
+          {/* ================= HERO TWO-PANEL SECTION: NOW PLAYING & QUICK ACTIONS ================= */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            {/* LEFT CARD: NOW PLAYING CARD */}
+            <div className="lg:col-span-7 bg-white dark:bg-neutral-900/70 border border-neutral-200/90 dark:border-neutral-800/80 rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4 backdrop-blur-md shadow-xs dark:shadow-xl relative">
+              {/* Top Header: NOW PLAYING + • LIVE badge */}
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+                  Now Playing
+                </span>
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/12 border border-emerald-500/25 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold uppercase tracking-wide">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  <span>LIVE</span>
+                </span>
               </div>
 
-              {/* Right: Track Info, Scrubber Timeline & Playback Controls */}
-              <div className="flex-1 w-full flex flex-col justify-between space-y-3 min-w-0">
-                <div>
-                  {/* Now Playing Tag */}
-                  <div className="flex items-center space-x-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400 mb-1">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                    <span className="tracking-wide uppercase text-[10px]">Now Playing</span>
-                  </div>
-
-                  {/* Song Title & Artist */}
-                  <h2 className="text-lg sm:text-xl font-extrabold text-neutral-900 dark:text-white truncate drop-shadow-sm">
-                    {cleanSongTitle(activeDisplayTrack.title)}
-                  </h2>
-                  <p className="text-xs sm:text-sm text-neutral-600 dark:text-neutral-400 font-medium truncate mt-0.5">
-                    {cleanArtistName(activeDisplayTrack.artist)}
-                  </p>
+              {/* Middle Row: Square Cover + Track Info + Controls */}
+              <div className="flex flex-col sm:flex-row items-center gap-4">
+                <div
+                  draggable={true}
+                  onDragStart={(e) => {
+                    e.dataTransfer.setData("application/x-kaelixo-track", JSON.stringify(activeDisplayTrack));
+                    const shareUrl = activeDisplayTrack.url || `https://www.youtube.com/watch?v=${activeDisplayTrack.id}`;
+                    e.dataTransfer.setData("text/plain", `🎶 **${cleanSongTitle(activeDisplayTrack.title)}** - ${cleanArtistName(activeDisplayTrack.artist)}\n${shareUrl}`);
+                    e.dataTransfer.setData("text/uri-list", shareUrl);
+                    e.dataTransfer.effectAllowed = "copy";
+                    createCompactDragGhost(e, activeDisplayTrack);
+                  }}
+                  className="relative w-28 h-28 sm:w-32 sm:h-32 rounded-2xl overflow-hidden shadow-md dark:shadow-2xl bg-neutral-100 dark:bg-neutral-950 flex-shrink-0 group cursor-grab active:cursor-grabbing"
+                  title={`${cleanSongTitle(activeDisplayTrack.title)} - ${cleanArtistName(activeDisplayTrack.artist)} (Drag to chat)`}
+                >
+                  <img
+                    src={activeDisplayTrack.thumbnail}
+                    alt={activeDisplayTrack.title}
+                    className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => toggleLike(activeDisplayTrack)}
+                    className={`absolute top-2 right-2 w-7 h-7 rounded-full flex items-center justify-center transition shadow-md cursor-pointer backdrop-blur-md ${
+                      isDisplayLiked
+                        ? "bg-rose-600 text-white scale-105"
+                        : "bg-black/55 hover:bg-black/75 text-white/90"
+                    }`}
+                    title="Like Song"
+                  >
+                    <Heart className={`w-3.5 h-3.5 ${isDisplayLiked ? "fill-white text-white" : ""}`} />
+                  </button>
                 </div>
 
-                {/* Progress Scrubber Line */}
-                <div className="space-y-1.5">
-                  <div className="flex items-center space-x-3 text-[11px] font-mono text-neutral-500 dark:text-neutral-400">
-                    <span>{formatTime(currentTime)}</span>
-                    <div
-                      ref={progressBarRef}
-                      onClick={handleScrubberClick}
-                      className="flex-1 h-1.5 bg-neutral-200 dark:bg-neutral-800 hover:h-2 rounded-full overflow-hidden cursor-pointer relative transition-all duration-150"
-                    >
-                      <div
-                        className="h-full rounded-full transition-all duration-300"
-                        style={{ width: `${progressPercent}%`, backgroundColor: themeAccent }}
-                      />
+                {/* Right Info & Controls */}
+                <div className="flex-1 w-full min-w-0 flex flex-col justify-between gap-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <h2 className="text-lg sm:text-xl font-extrabold text-neutral-900 dark:text-white truncate">
+                        {cleanSongTitle(activeDisplayTrack.title)}
+                      </h2>
+                      <p className="text-xs text-neutral-500 dark:text-neutral-400 font-medium truncate mt-0.5">
+                        {cleanArtistName(activeDisplayTrack.artist)}
+                      </p>
                     </div>
+                    <div className="flex items-center gap-1 flex-shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => toggleLike(activeDisplayTrack)}
+                        className="p-1.5 rounded-full text-neutral-400 hover:text-rose-500 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer"
+                        title="Like Song"
+                      >
+                        <Heart className={`w-4 h-4 ${isDisplayLiked ? "fill-rose-500 text-rose-500" : ""}`} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSongToAddToPlaylist(activeDisplayTrack)}
+                        className="p-1.5 rounded-full text-neutral-400 hover:text-neutral-800 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer"
+                        title="Add to playlist"
+                      >
+                        <FolderPlus className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShareModalTrack(activeDisplayTrack)}
+                        className="p-1.5 rounded-full text-neutral-400 hover:text-sky-500 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer"
+                        title="Forward song to chat"
+                      >
+                        <Share2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Playback Controls Row */}
+                  <div className="flex items-center justify-between gap-2 pt-0.5">
+                    <div className="flex items-center gap-1.5 sm:gap-2">
+                      <button
+                        type="button"
+                        onClick={playPrevious}
+                        className="p-1.5 text-neutral-700 hover:text-neutral-900 dark:text-neutral-300 dark:hover:text-white rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer"
+                        title="Previous Track"
+                      >
+                        <SkipBack className="w-4 h-4 fill-current" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handlePlaySong(activeDisplayTrack)}
+                        className="w-10 h-10 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center shadow-md shadow-emerald-600/25 transition transform hover:scale-105 active:scale-95 cursor-pointer"
+                        title={isPlaying ? "Pause" : "Play"}
+                      >
+                        {isPlaying ? (
+                          <Pause className="w-4 h-4 fill-current" />
+                        ) : (
+                          <Play className="w-4 h-4 fill-current ml-0.5" />
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={playNext}
+                        className="p-1.5 text-neutral-700 hover:text-neutral-900 dark:text-neutral-300 dark:hover:text-white rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer"
+                        title="Next Track"
+                      >
+                        <SkipForward className="w-4 h-4 fill-current" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleShufflePlay()}
+                        className="p-1.5 text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer"
+                        title="Shuffle Library"
+                      >
+                        <Shuffle className="w-4 h-4" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          seekTo(0);
+                          showToast("Replaying track from beginning");
+                        }}
+                        className="p-1.5 text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer"
+                        title="Replay from start"
+                      >
+                        <Repeat className="w-4 h-4" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={toggleMute}
+                        className="p-1.5 text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer"
+                        title={isMuted ? "Unmute" : "Mute"}
+                      >
+                        {isMuted ? <VolumeX className="w-4 h-4 text-rose-500" /> : <Volume2 className="w-4 h-4" />}
+                      </button>
+                    </div>
+
+                    {/* Live Jam Sync Toggle Switch */}
                     <button
                       type="button"
-                      onClick={toggleMute}
-                      className="text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white transition cursor-pointer"
-                      title={isMuted ? "Unmute" : "Mute"}
+                      onClick={() => (hasJoinedJam ? leaveJam() : joinJam())}
+                      className={`w-10 h-5.5 rounded-full p-0.5 transition-colors flex items-center cursor-pointer flex-shrink-0 ${
+                        hasJoinedJam ? "bg-emerald-600" : "bg-neutral-300 dark:bg-neutral-700"
+                      }`}
+                      title={hasJoinedJam ? "Jam Synced (Click to leave)" : "Join Live Jam"}
                     >
-                      {isMuted ? <VolumeX className="w-4 h-4 text-rose-500" /> : <Volume2 className="w-4 h-4" />}
+                      <span
+                        className={`w-4.5 h-4.5 rounded-full bg-white shadow-xs transform transition-transform ${
+                          hasJoinedJam ? "translate-x-4.5" : "translate-x-0"
+                        }`}
+                      />
                     </button>
                   </div>
                 </div>
-
-                {/* Playback Controls (Shuffle, Prev, Big Theme Play/Pause, Next, Repeat + ADD TO PLAYLIST) */}
-                <div className="flex items-center justify-center space-x-3 sm:space-x-4 pt-1">
-                  {/* Shuffle */}
-                  <button
-                    type="button"
-                    onClick={() => handleShufflePlay()}
-                    className="p-2 text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer"
-                    title="Shuffle Library"
-                  >
-                    <Shuffle className="w-4 h-4" />
-                  </button>
-
-                  {/* Previous */}
-                  <button
-                    type="button"
-                    onClick={playPrevious}
-                    className="p-2 text-neutral-700 hover:text-neutral-900 dark:text-neutral-300 dark:hover:text-white rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer"
-                    title="Previous Track"
-                  >
-                    <SkipBack className="w-5 h-5" />
-                  </button>
-
-                  {/* BIG THEME PLAY / PAUSE BUTTON */}
-                  <button
-                    type="button"
-                    onClick={() => handlePlaySong(activeDisplayTrack)}
-                    style={{
-                      backgroundColor: themeAccent,
-                      color: themeTextColor,
-                      boxShadow: `0 6px 20px ${themeAccent}50`,
-                    }}
-                    className="w-12 h-12 rounded-full flex items-center justify-center transition transform hover:scale-108 active:scale-95 cursor-pointer"
-                    title={isPlaying ? "Pause" : "Play"}
-                  >
-                    {isPlaying ? (
-                      <Pause className="w-5 h-5 fill-current" />
-                    ) : (
-                      <Play className="w-5 h-5 fill-current ml-0.5" />
-                    )}
-                  </button>
-
-                  {/* Next */}
-                  <button
-                    type="button"
-                    onClick={playNext}
-                    className="p-2 text-neutral-700 hover:text-neutral-900 dark:text-neutral-300 dark:hover:text-white rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer"
-                    title="Next Track"
-                  >
-                    <SkipForward className="w-5 h-5" />
-                  </button>
-
-                  {/* Repeat */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      seekTo(0);
-                      showToast("Replaying track from beginning");
-                    }}
-                    className="p-2 text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer"
-                    title="Replay from start"
-                  >
-                    <Repeat className="w-4 h-4" />
-                  </button>
-
-                  {/* + ADD TO PLAYLIST BUTTON RIGHT ON NOW PLAYING CARD */}
-                  <button
-                    type="button"
-                    onClick={() => setSongToAddToPlaylist(activeDisplayTrack)}
-                    style={{
-                      color: themeAccent,
-                      borderColor: `${themeAccent}50`,
-                      backgroundColor: `${themeAccent}18`,
-                    }}
-                    className="p-2 rounded-full transition cursor-pointer hover:brightness-125 border"
-                    title="Add current song to a playlist"
-                  >
-                    <FolderPlus className="w-4 h-4" />
-                  </button>
-
-                  {/* Share to Chat button */}
-                  <button
-                    type="button"
-                    onClick={() => setShareModalTrack(activeDisplayTrack)}
-                    className="p-2 text-neutral-500 hover:text-sky-500 dark:text-neutral-400 dark:hover:text-sky-400 rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer"
-                    title="Forward song to chat or colleague"
-                  >
-                    <Share2 className="w-4 h-4" />
-                  </button>
-
-                  {/* Lyrics button */}
-                  <button
-                    type="button"
-                    onClick={() => setIsFullLyricsOpen(true)}
-                    style={
-                      lyricsLines.length > 0 || plainLyrics
-                        ? { color: themeAccent, borderColor: `${themeAccent}50`, backgroundColor: `${themeAccent}18` }
-                        : undefined
-                    }
-                    className="p-2 text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer border border-transparent"
-                    title="View Full Lyrics"
-                  >
-                    <AlignLeft className="w-4 h-4" />
-                  </button>
-                </div>
-
-                {/* Live Synced Lyrics Strip (Spotify-style alongside song) */}
-                <button
-                  type="button"
-                  onClick={() => setIsFullLyricsOpen(true)}
-                  className="w-full text-left mt-1 px-3 py-2 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/60 hover:bg-neutral-200/70 dark:hover:bg-neutral-800 border border-neutral-200/80 dark:border-neutral-700/60 transition cursor-pointer group"
-                >
-                  <div className="flex items-center justify-between mb-0.5">
-                    <span className="text-[10px] font-bold uppercase tracking-wider flex items-center space-x-1" style={{ color: themeAccent }}>
-                      <AlignLeft className="w-3 h-3" />
-                      <span>{lyricsLines.length > 0 ? "Live Synced Lyrics" : "Lyrics"}</span>
-                    </span>
-                    <span className="text-[10px] font-semibold text-neutral-500 dark:text-neutral-400 group-hover:underline">
-                      Full Lyrics →
-                    </span>
-                  </div>
-                  {isLyricsLoading ? (
-                    <p className="text-xs text-neutral-500 dark:text-neutral-400 truncate">Loading lyrics...</p>
-                  ) : lyricsLines.length > 0 ? (
-                    <div className="space-y-0.5">
-                      <p className="text-xs sm:text-sm font-bold text-neutral-900 dark:text-white truncate">
-                        {activeLyricIndex >= 0 ? lyricsLines[activeLyricIndex].text : lyricsLines[0].text}
-                      </p>
-                      {(activeLyricIndex >= 0 ? lyricsLines[activeLyricIndex + 1] : lyricsLines[1]) && (
-                        <p className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">
-                          {(activeLyricIndex >= 0 ? lyricsLines[activeLyricIndex + 1] : lyricsLines[1]).text}
-                        </p>
-                      )}
-                    </div>
-                  ) : plainLyrics ? (
-                    <p className="text-xs text-neutral-700 dark:text-neutral-300 truncate">
-                      {plainLyrics.split(/\r?\n/).find((l) => l.trim()) || "Tap to view full lyrics"}
-                    </p>
-                  ) : (
-                    <p className="text-xs text-neutral-400 dark:text-neutral-500 truncate">
-                      No synced lyrics available for this track
-                    </p>
-                  )}
-                </button>
               </div>
+
+              {/* Progress Scrubber Bar + Timestamps */}
+              <div className="space-y-1.5">
+                <div
+                  ref={progressBarRef}
+                  onClick={handleScrubberClick}
+                  className="w-full h-1.5 bg-neutral-200 dark:bg-neutral-800 rounded-full cursor-pointer relative group"
+                >
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-emerald-500 via-teal-400 to-rose-400 transition-all duration-200 relative"
+                    style={{ width: `${Math.min(100, Math.max(0, progressPercent))}%` }}
+                  >
+                    <span className="w-3 h-3 rounded-full bg-white border-2 border-rose-300 shadow-sm absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2" />
+                  </div>
+                </div>
+                <div className="flex items-center justify-between text-[11px] font-mono text-neutral-500 dark:text-neutral-400">
+                  <span>{formatTime(currentTime)}</span>
+                  <span>{formatTime(duration)}</span>
+                </div>
+              </div>
+
+              {/* Live Synced Lyrics Strip */}
+              <button
+                type="button"
+                onClick={() => setIsFullLyricsOpen(true)}
+                className="w-full text-left px-3.5 py-2.5 rounded-xl bg-neutral-50 dark:bg-neutral-800/60 hover:bg-neutral-100 dark:hover:bg-neutral-800 border border-neutral-200/90 dark:border-neutral-700/60 transition cursor-pointer group"
+              >
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-[11px] font-semibold flex items-center gap-1.5 text-neutral-600 dark:text-neutral-300">
+                    <Radio className="w-3.5 h-3.5 text-emerald-500" />
+                    <span>{lyricsLines.length > 0 ? "Live Synced Lyrics" : "Lyrics"}</span>
+                  </span>
+                  <ChevronDown className="w-3.5 h-3.5 text-neutral-400 group-hover:text-neutral-600 dark:group-hover:text-neutral-200 transition" />
+                </div>
+                {isLyricsLoading ? (
+                  <p className="text-xs text-neutral-500 dark:text-neutral-400 truncate">Loading lyrics...</p>
+                ) : lyricsLines.length > 0 ? (
+                  <p className="text-sm font-semibold text-neutral-900 dark:text-white truncate">
+                    {activeLyricIndex >= 0 ? lyricsLines[activeLyricIndex].text : lyricsLines[0].text}
+                  </p>
+                ) : plainLyrics ? (
+                  <p className="text-xs text-neutral-700 dark:text-neutral-300 truncate">
+                    {plainLyrics.split(/\r?\n/).find((l) => l.trim()) || "Tap to view full lyrics"}
+                  </p>
+                ) : (
+                  <p className="text-xs text-neutral-400 dark:text-neutral-500 truncate">
+                    No synced lyrics available for this track
+                  </p>
+                )}
+              </button>
             </div>
 
-            {/* RIGHT CARD: QUICK ACTIONS (Exact Screenshot) */}
-            <div className="lg:col-span-4 bg-white dark:bg-neutral-900/60 border border-neutral-200 dark:border-neutral-800/80 rounded-2xl p-4 sm:p-5 flex flex-col justify-between backdrop-blur-md shadow-xs dark:shadow-xl">
+            {/* RIGHT CARD: QUICK ACTIONS (6-tile grid matching Screenshot 2) */}
+            <div className="lg:col-span-5 bg-white dark:bg-neutral-900/70 border border-neutral-200/90 dark:border-neutral-800/80 rounded-2xl p-4 sm:p-5 flex flex-col justify-between backdrop-blur-md shadow-xs dark:shadow-xl">
               <div>
-                <h3 className="text-sm font-bold text-neutral-900 dark:text-white mb-3 flex items-center space-x-1.5">
-                  <span>Quick Actions</span>
+                <h3 className="text-sm font-bold text-neutral-900 dark:text-white mb-3.5">
+                  Quick Actions
                 </h3>
 
-                {/* 2x2 Grid of Actions matching Screenshot */}
-                <div className="grid grid-cols-2 gap-2.5">
-                  {/* 1. + Create Playlist */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 gap-2.5">
+                  {/* 1. Create Playlist */}
                   <button
                     type="button"
                     onClick={() => setIsCreatePlaylistOpen(true)}
-                    style={{ borderColor: `${themeAccent}40` }}
-                    className="p-3 bg-neutral-50 dark:bg-neutral-800/70 hover:bg-neutral-100 dark:hover:bg-neutral-800 border rounded-xl text-left transition cursor-pointer group shadow-xs"
+                    className="p-3 bg-neutral-50/80 dark:bg-neutral-800/60 hover:bg-neutral-100 dark:hover:bg-neutral-800 border border-neutral-200/80 dark:border-neutral-700/60 rounded-xl flex flex-col items-center justify-center text-center gap-1.5 transition cursor-pointer group"
                   >
-                    <div className="flex items-center space-x-2 text-xs font-bold">
-                      <Plus className="w-4 h-4" style={{ color: themeAccent }} />
-                      <span style={{ color: themeAccent }}>Create Playlist</span>
-                    </div>
-                    <p className="text-[10px] text-neutral-500 dark:text-neutral-400 mt-1">Make custom mix</p>
+                    <Plus className="w-4 h-4 text-neutral-700 dark:text-neutral-200 group-hover:scale-110 transition" />
+                    <span className="text-xs font-semibold text-neutral-800 dark:text-neutral-100 leading-tight">
+                      Create Playlist
+                    </span>
                   </button>
 
-                  {/* 2. 🔮 Discover */}
+                  {/* 2. Discover Hits */}
                   <button
                     type="button"
                     onClick={handleDiscover}
-                    className="p-3 bg-neutral-50 dark:bg-neutral-800/70 hover:bg-neutral-100 dark:hover:bg-neutral-800 border border-neutral-200 dark:border-neutral-700/60 rounded-xl text-left transition cursor-pointer group shadow-xs"
+                    className="p-3 bg-neutral-50/80 dark:bg-neutral-800/60 hover:bg-neutral-100 dark:hover:bg-neutral-800 border border-neutral-200/80 dark:border-neutral-700/60 rounded-xl flex flex-col items-center justify-center text-center gap-1.5 transition cursor-pointer group"
                   >
-                    <div className="flex items-center space-x-2 text-xs font-bold text-neutral-800 dark:text-white">
-                      <Compass className="w-4 h-4 text-fuchsia-500" />
-                      <span>Discover</span>
-                    </div>
-                    <p className="text-[10px] text-neutral-500 dark:text-neutral-400 mt-1">Find fresh viral hits</p>
+                    <Sparkles className="w-4 h-4 text-neutral-700 dark:text-neutral-200 group-hover:scale-110 transition" />
+                    <span className="text-xs font-semibold text-neutral-800 dark:text-neutral-100 leading-tight">
+                      Discover Hits
+                    </span>
                   </button>
 
-                  {/* 3. ⬇ Import (YouTube / Spotify) */}
+                  {/* 3. Import Playlist */}
                   <button
                     type="button"
                     onClick={() => setIsImportModalOpen(true)}
-                    className="p-3 bg-neutral-50 dark:bg-neutral-800/70 hover:bg-neutral-100 dark:hover:bg-neutral-800 border border-neutral-200 dark:border-neutral-700/60 rounded-xl text-left transition cursor-pointer group shadow-xs"
+                    className="p-3 bg-neutral-50/80 dark:bg-neutral-800/60 hover:bg-neutral-100 dark:hover:bg-neutral-800 border border-neutral-200/80 dark:border-neutral-700/60 rounded-xl flex flex-col items-center justify-center text-center gap-1.5 transition cursor-pointer group"
                   >
-                    <div className="flex items-center space-x-2 text-xs font-bold text-neutral-800 dark:text-white">
-                      <Download className="w-4 h-4 text-emerald-500" />
-                      <span>Import Playlist</span>
-                    </div>
-                    <p className="text-[10px] text-neutral-500 dark:text-neutral-400 mt-1">Spotify or YouTube link</p>
+                    <Download className="w-4 h-4 text-neutral-700 dark:text-neutral-200 group-hover:scale-110 transition" />
+                    <span className="text-xs font-semibold text-neutral-800 dark:text-neutral-100 leading-tight">
+                      Import Playlist
+                    </span>
                   </button>
 
-                  {/* 4. 🔀 Shuffle Play */}
+                  {/* 4. Shuffle Play */}
                   <button
                     type="button"
                     onClick={() => handleShufflePlay()}
-                    className="p-3 bg-neutral-50 dark:bg-neutral-800/70 hover:bg-neutral-100 dark:hover:bg-neutral-800 border border-neutral-200 dark:border-neutral-700/60 rounded-xl text-left transition cursor-pointer group shadow-xs"
+                    className="p-3 bg-neutral-50/80 dark:bg-neutral-800/60 hover:bg-neutral-100 dark:hover:bg-neutral-800 border border-neutral-200/80 dark:border-neutral-700/60 rounded-xl flex flex-col items-center justify-center text-center gap-1.5 transition cursor-pointer group"
                   >
-                    <div className="flex items-center space-x-2 text-xs font-bold text-neutral-800 dark:text-white">
-                      <Shuffle className="w-4 h-4 text-indigo-500" />
-                      <span>Shuffle Play</span>
-                    </div>
-                    <p className="text-[10px] text-neutral-500 dark:text-neutral-400 mt-1">Play random mix</p>
+                    <Shuffle className="w-4 h-4 text-neutral-700 dark:text-neutral-200 group-hover:scale-110 transition" />
+                    <span className="text-xs font-semibold text-neutral-800 dark:text-neutral-100 leading-tight">
+                      Shuffle Play
+                    </span>
                   </button>
 
-                  {/* 5. ✨ AI Voice DJ */}
+                  {/* 5. AI Voice DJ */}
                   <button
                     type="button"
                     onClick={() => {
@@ -4559,150 +4553,131 @@ export function MusicChannelView({
                         window.dispatchEvent(new CustomEvent("kaelixo-open-ai-dj"));
                       }
                     }}
-                    className="col-span-2 p-3 bg-gradient-to-r from-purple-500/10 via-pink-500/10 to-emerald-500/10 hover:from-purple-500/20 hover:via-pink-500/20 hover:to-emerald-500/20 border border-purple-500/30 rounded-xl text-left transition cursor-pointer group shadow-xs flex items-center justify-between"
+                    className="p-3 bg-neutral-50/80 dark:bg-neutral-800/60 hover:bg-neutral-100 dark:hover:bg-neutral-800 border border-neutral-200/80 dark:border-neutral-700/60 rounded-xl flex flex-col items-center justify-center text-center gap-1.5 transition cursor-pointer group"
                   >
-                    <div>
-                      <div className="flex items-center space-x-2 text-xs font-bold text-neutral-900 dark:text-white">
-                        <Sparkles className="w-4 h-4 text-purple-500 animate-spin-slow" />
-                        <span>AI Voice DJ</span>
-                        <span className="px-1.5 py-0.5 rounded-full bg-purple-500/20 text-purple-600 dark:text-purple-300 text-[9px] font-extrabold uppercase">
-                          Voice & Text
-                        </span>
-                      </div>
-                      <p className="text-[10px] text-neutral-500 dark:text-neutral-400 mt-0.5">
-                        Say "Next", "Volume 80%", "Play Aavesham"
-                      </p>
-                    </div>
-                    <div className="w-7 h-7 rounded-full bg-purple-600 text-white flex items-center justify-center shadow-md group-hover:scale-110 transition">
-                      <Mic className="w-3.5 h-3.5" />
-                    </div>
+                    <Mic className="w-4 h-4 text-neutral-700 dark:text-neutral-200 group-hover:scale-110 transition" />
+                    <span className="text-xs font-semibold text-neutral-800 dark:text-neutral-100 leading-tight">
+                      AI Voice DJ
+                    </span>
+                  </button>
+
+                  {/* 6. Group Jam */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!hasJoinedJam) {
+                        joinJam();
+                        showToast("Joined Group Jam!");
+                      } else {
+                        showToast("Group Jam is active and 100% synced");
+                      }
+                    }}
+                    className={`p-3 border rounded-xl flex flex-col items-center justify-center text-center gap-1.5 transition cursor-pointer group ${
+                      hasJoinedJam
+                        ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
+                        : "bg-neutral-50/80 dark:bg-neutral-800/60 hover:bg-neutral-100 dark:hover:bg-neutral-800 border-neutral-200/80 dark:border-neutral-700/60 text-neutral-800 dark:text-neutral-100"
+                    }`}
+                  >
+                    <Users className="w-4 h-4 group-hover:scale-110 transition" />
+                    <span className="text-xs font-semibold leading-tight">
+                      Group Jam
+                    </span>
                   </button>
                 </div>
-              </div>
-
-              {/* Jam Session Status Indicator */}
-              <div className="mt-4 pt-3 border-t border-neutral-200 dark:border-neutral-800/80 flex items-center justify-between text-xs text-neutral-500 dark:text-neutral-400">
-                <span className="flex items-center space-x-1.5">
-                  <Radio className="w-3.5 h-3.5 text-emerald-500 animate-pulse" />
-                  <span>Ad-Free Synchronized Jam</span>
-                </span>
-                <span
-                  className="text-[10px] font-bold px-2 py-0.5 rounded-full"
-                  style={{ color: themeAccent, backgroundColor: `${themeAccent}20` }}
-                >
-                  100% Synced
-                </span>
               </div>
             </div>
           </div>
 
-          {/* ================= SECTION 1: 🔥 TRENDING SONGS (Exact Screenshot) ================= */}
-          <div className="space-y-3">
+          {/* ================= SECTION 1: 🔥 TRENDING SONGS & UP NEXT QUEUE ================= */}
+          <div className="bg-white dark:bg-neutral-900/70 border border-neutral-200/90 dark:border-neutral-800/80 rounded-2xl p-4 sm:p-5 space-y-3.5 shadow-xs dark:shadow-xl">
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-2">
                 <Flame className="w-4 h-4 text-rose-500" />
-                <h3 className="text-sm font-bold text-neutral-900 dark:text-white tracking-wide">Trending Songs</h3>
+                <h3 className="text-sm font-bold text-neutral-900 dark:text-white tracking-wide">
+                  Trending Songs &amp; Up Next Queue
+                </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setActiveTab("songs")}
-                style={{ color: themeAccent }}
-                className="text-xs font-bold flex items-center space-x-1 cursor-pointer hover:brightness-125"
+                className="text-xs font-semibold text-sky-600 dark:text-sky-400 flex items-center space-x-1 cursor-pointer hover:underline"
               >
                 <span>View All</span>
                 <span>→</span>
               </button>
             </div>
 
-            {/* 5 Wide Aspect Cards matching Screenshot */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3.5">
-              {trendingTracks.slice(0, 5).map((track) => {
-                const isPlayingThis = currentTrack?.id === track.id && isPlaying;
-                return (
-                  <div
-                    key={track.id}
-                    draggable={true}
-                    onDragStart={(e) => {
-                      e.dataTransfer.setData("application/x-kaelixo-track", JSON.stringify(track));
-                      const shareUrl = track.url || `https://www.youtube.com/watch?v=${track.id}`;
-                      e.dataTransfer.setData("text/plain", `🎶 **${cleanSongTitle(track.title)}** - ${cleanArtistName(track.artist)}\n${shareUrl}`);
-                      e.dataTransfer.setData("text/uri-list", shareUrl);
-                      e.dataTransfer.effectAllowed = "copy";
-                      createCompactDragGhost(e, track);
-                    }}
-                    onClick={() => handlePlaySong(track, trendingTracks)}
-                    className="group flex flex-col space-y-2 cursor-pointer cursor-grab active:cursor-grabbing relative"
-                    title={`${cleanSongTitle(track.title)} - ${cleanArtistName(track.artist)} (Drag to chat)`}
-                  >
-                    {/* Thumbnail Card with 16:9 / 16:10 aspect ratio */}
-                    <div className="relative aspect-[16/10] w-full rounded-xl overflow-hidden bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800/80 transition duration-300 shadow-xs dark:shadow-md">
-                      <img
-                        src={track.thumbnail}
-                        alt={track.title}
-                        className="w-full h-full object-cover group-hover:scale-108 transition duration-500"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
-
-                      {/* Top Action Overlay: Share + Playlist */}
-                      <div className="absolute top-2 right-2 flex items-center space-x-1 opacity-0 group-hover:opacity-100 transition z-10">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setShareModalTrack(track);
-                          }}
-                          className="w-7 h-7 rounded-full bg-black/70 hover:bg-sky-600 text-white flex items-center justify-center transition shadow-md cursor-pointer"
-                          title="Forward song to chat or colleague"
-                        >
-                          <Share2 className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSongToAddToPlaylist(track);
-                          }}
-                          className="w-7 h-7 rounded-full bg-black/70 hover:bg-black text-white flex items-center justify-center transition shadow-md cursor-pointer"
-                          title="Add to playlist"
-                        >
-                          <FolderPlus className="w-3.5 h-3.5" />
-                        </button>
+            {/* 2-Column Compact Track Rows matching Screenshot 2 */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              {[...queue, ...trendingTracks]
+                .filter((track, idx, arr) => arr.findIndex((t) => t.id === track.id) === idx)
+                .slice(0, 6)
+                .map((track) => {
+                  const isPlayingThis = currentTrack?.id === track.id && isPlaying;
+                  return (
+                    <div
+                      key={track.id}
+                      draggable={true}
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData("application/x-kaelixo-track", JSON.stringify(track));
+                        const shareUrl = track.url || `https://www.youtube.com/watch?v=${track.id}`;
+                        e.dataTransfer.setData("text/plain", `🎶 **${cleanSongTitle(track.title)}** - ${cleanArtistName(track.artist)}\n${shareUrl}`);
+                        e.dataTransfer.setData("text/uri-list", shareUrl);
+                        e.dataTransfer.effectAllowed = "copy";
+                        createCompactDragGhost(e, track);
+                      }}
+                      onClick={() => handlePlaySong(track, trendingTracks)}
+                      className={`group flex items-center gap-3 p-2 rounded-xl border transition cursor-pointer ${
+                        isPlayingThis
+                          ? "bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-500/40"
+                          : "bg-neutral-50/60 dark:bg-neutral-800/40 hover:bg-neutral-100 dark:hover:bg-neutral-800 border-transparent hover:border-neutral-200 dark:hover:border-neutral-700"
+                      }`}
+                      title={`${cleanSongTitle(track.title)} - ${cleanArtistName(track.artist)}`}
+                    >
+                      <div className="relative w-11 h-11 rounded-lg overflow-hidden bg-neutral-200 dark:bg-neutral-800 flex-shrink-0">
+                        <img
+                          src={track.thumbnail}
+                          alt={track.title}
+                          className="w-full h-full object-cover"
+                        />
                       </div>
 
-                      {/* Drag hint on hover */}
-                      <span className="absolute top-2 left-2 text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-black/80 text-white/90 opacity-0 group-hover:opacity-100 transition pointer-events-none">
-                        ⋮⋮ Drag
-                      </span>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs font-bold text-neutral-900 dark:text-white truncate">
+                          {cleanSongTitle(track.title)}
+                        </p>
+                        <p className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">
+                          {cleanArtistName(track.artist)}
+                        </p>
+                      </div>
 
-                      {/* Circular White Play Button */}
-                      <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition duration-200">
-                        <div className="w-10 h-10 rounded-full bg-white text-neutral-950 flex items-center justify-center shadow-xl transform scale-90 group-hover:scale-100 transition">
+                      <div className="flex items-center gap-2 flex-shrink-0">
+                        <span className="text-[11px] font-mono text-neutral-400 dark:text-neutral-500">
+                          {track.durationFormatted || "3:30"}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handlePlaySong(track, trendingTracks);
+                          }}
+                          className={`w-7 h-7 rounded-full border flex items-center justify-center transition cursor-pointer ${
+                            isPlayingThis
+                              ? "bg-emerald-600 border-emerald-600 text-white"
+                              : "bg-white dark:bg-neutral-800 border-neutral-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-200 group-hover:border-neutral-300"
+                          }`}
+                          title={isPlayingThis ? "Pause" : "Play"}
+                        >
                           {isPlayingThis ? (
-                            <Pause className="w-4 h-4 fill-neutral-950 text-neutral-950" />
+                            <Pause className="w-3 h-3 fill-current" />
                           ) : (
-                            <Play className="w-4 h-4 fill-neutral-950 text-neutral-950 ml-0.5" />
+                            <Play className="w-3 h-3 fill-current ml-0.5" />
                           )}
-                        </div>
+                        </button>
                       </div>
-
-                      {/* Bottom Duration Badge */}
-                      <span className="absolute bottom-1.5 right-1.5 text-[9px] font-mono bg-black/60 backdrop-blur-xs px-1.5 py-0.5 rounded text-white/90">
-                        {track.durationFormatted || "3:30"}
-                      </span>
                     </div>
-
-                    {/* Title & Artist */}
-                    <div className="px-0.5 min-w-0">
-                      <p className="text-xs font-bold text-neutral-900 dark:text-white truncate transition">
-                        {cleanSongTitle(track.title)}
-                      </p>
-                      <p className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">
-                        {cleanArtistName(track.artist)}
-                      </p>
-                    </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
             </div>
           </div>
 
