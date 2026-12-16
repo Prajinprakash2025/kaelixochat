@@ -58,6 +58,7 @@ import { ShareSongModal } from "./share-song-modal";
 import { EditPlaylistModal } from "./edit-playlist-modal";
 import { useMusic } from "@/context/music-context";
 import { usePreferences } from "@/context/preferences-context";
+import { createClient } from "@/lib/supabase/client";
 import {
   isMusicSongTrack,
   deduplicateTracksByTitle,
@@ -1756,6 +1757,7 @@ export function MusicChannelView({
   const progressBarRef = useRef<HTMLDivElement | null>(null);
   const observerTargetRef = useRef<HTMLDivElement | null>(null);
   const loadingMoreRef = useRef<boolean>(false);
+  const hasHydratedCloudLibraryRef = useRef<boolean>(false);
 
   // Load custom playlists, playlist tracks map, and liked songs from localStorage
   useEffect(() => {
@@ -1802,6 +1804,113 @@ export function MusicChannelView({
       }
     }
   }, []);
+
+  // Two-way Supabase Sync: load & merge user's cloud playlists/likes on login, and save changes
+  useEffect(() => {
+    const uid = currentUser?.id;
+    if (!uid || typeof window === "undefined") return;
+    let cancelled = false;
+
+    const loadCloudLibrary = async () => {
+      try {
+        const supabase = createClient();
+        const { data } = await supabase
+          .from("user_music_library")
+          .select("*")
+          .eq("user_id", uid)
+          .maybeSingle();
+
+        if (cancelled) return;
+        if (data) {
+          const remotePlaylists: Playlist[] = Array.isArray(data.playlists) ? data.playlists : [];
+          const remoteMap: Record<string, MusicTrack[]> =
+            data.playlist_tracks_map && typeof data.playlist_tracks_map === "object"
+              ? data.playlist_tracks_map
+              : {};
+          const remoteLikes: MusicTrack[] = Array.isArray(data.liked_tracks) ? data.liked_tracks : [];
+          const remoteRecent: MusicTrack[] = Array.isArray(data.recent_tracks) ? data.recent_tracks : [];
+
+          if (remotePlaylists.length > 0) {
+            setPlaylists((prev) => {
+              const seen = new Set(prev.map((p) => p.id));
+              const merged = [...prev];
+              for (const rp of remotePlaylists) {
+                if (rp?.id && !seen.has(rp.id)) {
+                  seen.add(rp.id);
+                  merged.push(rp);
+                }
+              }
+              return merged;
+            });
+          }
+
+          if (Object.keys(remoteMap).length > 0) {
+            setPlaylistTracksMap((prev) => {
+              const next = { ...prev };
+              for (const [plId, tracks] of Object.entries(remoteMap)) {
+                if (!Array.isArray(tracks)) continue;
+                const existing = next[plId] || [];
+                const seen = new Set(existing.map((t) => t.id));
+                next[plId] = [...existing, ...tracks.filter((t) => t?.id && !seen.has(t.id))];
+              }
+              return next;
+            });
+          }
+
+          if (remoteLikes.length > 0) {
+            setLikedTracks((prev) => {
+              const seen = new Set(prev.map((t) => t.id));
+              const merged = [...prev, ...remoteLikes.filter((t) => t?.id && !seen.has(t.id))];
+              const map: Record<string, boolean> = {};
+              merged.forEach((t) => {
+                if (t?.id) map[t.id] = true;
+              });
+              setLikedMap(map);
+              return merged;
+            });
+          }
+
+          if (remoteRecent.length > 0) {
+            setRecentTracks((prev) => {
+              const seen = new Set(prev.map((t) => t.id));
+              return [...prev, ...remoteRecent.filter((t) => t?.id && !seen.has(t.id))].slice(0, 30);
+            });
+          }
+        }
+      } catch (err) {
+        console.warn("Cloud music library load skipped:", err);
+      } finally {
+        if (!cancelled) {
+          hasHydratedCloudLibraryRef.current = true;
+        }
+      }
+    };
+
+    loadCloudLibrary();
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUser?.id]);
+
+  useEffect(() => {
+    const uid = currentUser?.id;
+    if (!uid || !hasHydratedCloudLibraryRef.current) return;
+    const timer = setTimeout(async () => {
+      try {
+        const supabase = createClient();
+        const customOnly = playlists.filter((p) => !INITIAL_PLAYLISTS.some((b) => b.id === p.id));
+        await supabase.from("user_music_library").upsert({
+          user_id: uid,
+          playlists: customOnly,
+          playlist_tracks_map: playlistTracksMap,
+          liked_tracks: likedTracks,
+          recent_tracks: recentTracks.slice(0, 30),
+          updated_at: new Date().toISOString(),
+        });
+      } catch {}
+    }, 700);
+    return () => clearTimeout(timer);
+  }, [currentUser?.id, playlists, playlistTracksMap, likedTracks, recentTracks]);
 
   // Sync Recently Played when currentTrack changes
   useEffect(() => {
